@@ -432,11 +432,12 @@ def config_as_dict(config: TrainConfig) -> dict:
             "ga": dataclasses.asdict(config.ga)}
 
 
-def save_records(path: Path, records: Sequence[RunRecord], variants: dict[str, TrainConfig]) -> None:
+def save_records(path: Path, records: Sequence[RunRecord], variants: dict[str, TrainConfig],
+                 environment_at_start: dict | None = None) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "environment": environment(),
+        "environment": environment_at_start or environment(),
         "variants": {name: config_as_dict(config) for name, config in variants.items()},
         "runs": [dataclasses.asdict(record) for record in records],
     }
