@@ -37,7 +37,9 @@ RECIPES = {
                        ga=GAConfig(population_size=50, tournament_size=8, mutation_rate=0.075, mutation_sigma=0.597)),
     "swingup": Recipe(hidden=(32,), generations=750, episodes=4,
                       ga=GAConfig(population_size=200, tournament_size=8, mutation_rate=0.082, mutation_sigma=0.662)),
-    "swingup-setpoint": Recipe(hidden=(24,), generations=1000, episodes=4, ga=GAConfig(population_size=200)),
+    "swingup-setpoint": Recipe(hidden=(16,), generations=8000, episodes=2,
+                               ga=GAConfig(population_size=50, tournament_size=8, mutation_rate=0.075,
+                                           mutation_sigma=0.597)),
 }
 RANDOM_SEARCH_RECIPES = {
     "setpoint": RECIPES["setpoint"].resized(population_size=100, episodes=2),
