@@ -1,8 +1,8 @@
 import argparse
-import dataclasses
 import itertools
 import json
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -33,22 +33,29 @@ def log_uniform(rng: np.random.Generator, low: float, high: float) -> float:
     return float(np.exp(rng.uniform(np.log(low), np.log(high))))
 
 
-def initial_config(task: str) -> TrainConfig:
+VARIANTS = ("ga:neuron", "ga:gene", "ga:none", "random-search")
+
+
+def record_path(task: str, variant: str) -> Path:
+    return OUTPUT / task / f"{variant.replace(':', '-')}.json"
+
+
+def initial_config(task: str, crossover: str) -> TrainConfig:
     recipe = INITIAL_RECIPES[task]
-    return TrainConfig(task=TASKS[task], hidden=tuple(recipe.hidden), ga=recipe.ga, generations=recipe.generations,
-                       episodes=recipe.episodes)
+    return TrainConfig(task=TASKS[task], hidden=tuple(recipe.hidden), ga=replace(recipe.ga, crossover=crossover),
+                       generations=recipe.generations, episodes=recipe.episodes)
 
 
 def random_search_grid(baseline: TrainConfig) -> list[TrainConfig]:
     budget = baseline.episode_budget
     combinations = itertools.product(SPACE["population_size"], SPACE["episodes"])
-    return [dataclasses.replace(baseline, ga=dataclasses.replace(baseline.ga, population_size=population),
+    return [replace(baseline, ga=replace(baseline.ga, population_size=population),
                                 generations=budget // (population * episodes), episodes=episodes)
             for population, episodes in combinations
             if (population, episodes) != (baseline.ga.population_size, baseline.episodes)]
 
 
-def sampled_config(task: str, budget: int, rng: np.random.Generator) -> TrainConfig:
+def sampled_config(task: str, budget: int, crossover: str, rng: np.random.Generator) -> TrainConfig:
     population = int(rng.choice(SPACE["population_size"]))
     episodes = int(rng.choice(SPACE["episodes"]))
     ga = GAConfig(
@@ -56,13 +63,14 @@ def sampled_config(task: str, budget: int, rng: np.random.Generator) -> TrainCon
         tournament_size=int(rng.choice(SPACE["tournament_size"])),
         mutation_sigma=round(log_uniform(rng, *SPACE["mutation_sigma"]), 3),
         mutation_rate=round(log_uniform(rng, *SPACE["mutation_rate"]), 3),
+        crossover=crossover,
     )
     return TrainConfig(task=TASKS[task], hidden=(int(rng.choice(SPACE["hidden"])),), ga=ga,
                        generations=budget // (population * episodes), episodes=episodes)
 
 
-def transferred_config(task: str, budget: int, source: str) -> TrainConfig:
-    report = json.loads((OUTPUT / f"{source}.json").read_text())
+def transferred_config(task: str, budget: int, source: str, variant: str) -> TrainConfig:
+    report = json.loads(record_path(source, variant).read_text())
     chosen = report["configs"][report["selected"]]
     ga = GAConfig(**chosen["ga"])
     return TrainConfig(task=TASKS[task], hidden=tuple(chosen["hidden"]), ga=ga,
@@ -77,7 +85,7 @@ def validation_score(job: tuple[int, TrainConfig]) -> dict:
 
 
 def evaluate(configs: list[TrainConfig], indices: list[int], seeds: list[int], workers: int | None) -> list[dict]:
-    jobs = [(index, dataclasses.replace(configs[index], seed=seed)) for seed in seeds for index in indices]
+    jobs = [(index, replace(configs[index], seed=seed)) for seed in seeds for index in indices]
     runs = []
     with ProcessPoolExecutor(max_workers=workers) as executor:
         for future in as_completed([executor.submit(validation_score, job) for job in jobs]):
@@ -95,18 +103,19 @@ def mean_scores(runs: list[dict]) -> dict[int, float]:
     return {index: float(np.mean(scores)) for index, scores in by_config.items()}
 
 
-def tune(task: str, method: str, candidates: int, transfer_from: list[str], screening_seeds: list[int],
+def tune(task: str, variant: str, candidates: int, transfer_from: list[str], screening_seeds: list[int],
          confirmation_seeds: list[int], finalists: int, workers: int | None) -> dict:
     environment_at_start = environment()
-    budget = initial_config(task).episode_budget
+    method, _, crossover = variant.partition(":")
+    budget = initial_config(task, "neuron").episode_budget
     if method == "random-search":
-        baseline = dataclasses.replace(transferred_config(task, budget, task), method=method)
+        baseline = replace(transferred_config(task, budget, task, "ga:neuron"), method=method)
         configs = [baseline, *random_search_grid(baseline)]
     else:
-        baseline = initial_config(task)
+        baseline = initial_config(task, crossover)
         rng = np.random.default_rng(list(TASKS).index(task))
-        configs = [baseline, *(transferred_config(task, budget, source) for source in transfer_from)]
-        configs += [sampled_config(task, budget, rng) for _ in range(candidates)]
+        configs = [baseline, *(transferred_config(task, budget, source, variant) for source in transfer_from)]
+        configs += [sampled_config(task, budget, crossover, rng) for _ in range(candidates)]
     print(f"{task}: budget {baseline.episode_budget:,} training episodes per run, {len(configs)} configurations",
           flush=True)
     screening = evaluate(configs, list(range(len(configs))), screening_seeds, workers)
@@ -117,11 +126,11 @@ def tune(task: str, method: str, candidates: int, transfer_from: list[str], scre
     winner = max((index for index in shortlist if index != 0), key=lambda index: final[index])
     if final[0] >= final[winner]:
         winner = 0
-    print(f"{task}: selected configuration {winner} (mean validation {final[winner]:.1f}; "
+    print(f"{task}, {variant}: selected configuration {winner} (mean validation {final[winner]:.1f}; "
           f"starting configuration {final[0]:.1f})")
     return {
         "task": task,
-        "method": method,
+        "variant": variant,
         "environment": environment_at_start,
         "episode_budget": baseline.episode_budget,
         "space": SPACE,
@@ -137,13 +146,13 @@ def tune(task: str, method: str, candidates: int, transfer_from: list[str], scre
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Random search with successive halving over the GA and network "
-                                                 "settings, at the task's episode budget, scored on validation "
-                                                 "episodes only.")
+    parser = argparse.ArgumentParser(description="Random search over the settings of one method, at the task's "
+                                                 "episode budget, with a screening and a confirmation stage, "
+                                                 "scored on validation episodes only.")
     parser.add_argument("tasks", nargs="+", choices=list(INITIAL_RECIPES))
-    parser.add_argument("--method", choices=["ga", "random-search"], default="ga",
+    parser.add_argument("--variant", choices=VARIANTS, default="ga:neuron",
                         help="random-search tries every population size and episode count of the space instead")
-    parser.add_argument("--candidates", type=int, default=16, help="random configurations besides the recipe")
+    parser.add_argument("--candidates", type=int, default=16, help="random configurations besides the initial settings")
     parser.add_argument("--transfer-from", nargs="*", default=[], choices=list(INITIAL_RECIPES),
                         help="also try the configuration selected for these tasks, at this task's budget")
     parser.add_argument("--first-seed", type=int, default=1000)
@@ -154,10 +163,10 @@ def main() -> None:
     args = parser.parse_args()
     seeds = list(range(args.first_seed, args.first_seed + args.screening_runs + args.confirmation_runs))
     for task in args.tasks:
-        report = tune(task, args.method, args.candidates, args.transfer_from, seeds[:args.screening_runs],
+        report = tune(task, args.variant, args.candidates, args.transfer_from, seeds[:args.screening_runs],
                       seeds[args.screening_runs:], args.finalists, args.workers)
-        output = OUTPUT / (f"{task}.json" if args.method == "ga" else f"{task}-{args.method}.json")
-        OUTPUT.mkdir(parents=True, exist_ok=True)
+        output = record_path(task, args.variant)
+        output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(report, indent=1))
         print(f"wrote {output.relative_to(ROOT)}\n")
 

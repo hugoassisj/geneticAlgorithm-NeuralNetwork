@@ -41,15 +41,15 @@ RECIPES = {
                                ga=GAConfig(population_size=50, tournament_size=8, mutation_rate=0.075,
                                            mutation_sigma=0.597)),
 }
-RANDOM_SEARCH_RECIPES = {
-    "setpoint": RECIPES["setpoint"].resized(population_size=100, episodes=2),
+VARIANT_RECIPES = {
+    "random-search": {
+        "setpoint": RECIPES["setpoint"].resized(population_size=100, episodes=2),
+    },
 }
 
 
-def recipe_for(task: str, method: str) -> Recipe:
-    if method == "random-search":
-        return RANDOM_SEARCH_RECIPES.get(task, RECIPES[task])
-    return RECIPES[task]
+def recipe_for(task: str, variant: str) -> Recipe:
+    return VARIANT_RECIPES.get(variant, {}).get(task, RECIPES[task])
 
 
 @dataclass(frozen=True)

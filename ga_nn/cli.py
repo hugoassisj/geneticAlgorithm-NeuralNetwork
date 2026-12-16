@@ -51,7 +51,7 @@ def given(args: argparse.Namespace, names: dict[str, str]) -> dict:
 
 
 def train_config(args: argparse.Namespace, method: str, crossover: str, seed: int | None) -> TrainConfig:
-    recipe = recipe_for(args.task, method)
+    recipe = recipe_for(args.task, method if method == "random-search" else f"{method}:{crossover}")
     return TrainConfig(
         task=task_with_variations(TASKS[args.task], args),
         hidden=tuple(recipe.hidden if args.hidden is None else args.hidden),

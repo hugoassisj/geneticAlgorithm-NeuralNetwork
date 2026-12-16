@@ -1,0 +1,72 @@
+{
+ "balance": {
+  "grid": {
+   "position_scale": [
+    2.4,
+    1.0,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+   ],
+   "angle_scale": [
+    0.20943951023931953,
+    0.41887902047863906,
+    0.10471975511965977,
+    0.05235987755982988
+   ],
+   "position_error_limit": [
+    Infinity,
+    1.0,
+    0.5,
+    0.25
+   ]
+  },
+  "candidates": 96,
+  "selected": {
+   "position_scale": 2.4,
+   "angle_scale": 0.20943951023931953,
+   "position_error_limit": Infinity,
+   "acceleration_limit": 9.09090909090909,
+   "energy_gain": 10.0,
+   "centering_frequency": 1.0,
+   "capture_angle": 0.20943951023931953
+  },
+  "validation_score": 500.0
+ },
+ "setpoint": {
+  "grid": {
+   "position_scale": [
+    2.4,
+    1.0,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+   ],
+   "angle_scale": [
+    0.20943951023931953,
+    0.41887902047863906,
+    0.10471975511965977,
+    0.05235987755982988
+   ],
+   "position_error_limit": [
+    Infinity,
+    1.0,
+    0.5,
+    0.25
+   ]
+  },
+  "candidates": 96,
+  "selected": {
+   "position_scale": 0.5,
+   "angle_scale": 0.20943951023931953,
+   "position_error_limit": 1.0,
+   "acceleration_limit": 9.09090909090909,
+   "energy_gain": 10.0,
+   "centering_frequency": 1.0,
+   "capture_angle": 0.20943951023931953
+  },
+  "validation_score": 880.57
+ }
+}

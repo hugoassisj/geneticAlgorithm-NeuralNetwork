@@ -6,7 +6,7 @@ import pytest
 from ga_nn import benchmark, cli
 from ga_nn.model import load_controller
 from ga_nn.render import InteractiveSession
-from ga_nn.train import RANDOM_SEARCH_RECIPES, RECIPES
+from ga_nn.train import RECIPES, VARIANT_RECIPES
 
 
 def train_small(tmp_path, task="balance", extra=()):
@@ -108,11 +108,11 @@ def test_a_genome_that_does_not_fit_its_network_is_rejected(tmp_path):
         load_controller(path)
 
 
-def test_every_method_gets_its_own_recipe_at_the_same_budget():
+def test_every_variant_gets_its_own_recipe_at_the_same_budget():
     arguments = cli.build_parser().parse_args(["train", "--task", "setpoint"])
     ga = cli.train_config(arguments, "ga", "neuron", seed=None)
     random_search = cli.train_config(arguments, "random-search", "neuron", seed=None)
-    assert random_search.ga.population_size == RANDOM_SEARCH_RECIPES["setpoint"].ga.population_size
+    assert random_search.ga.population_size == VARIANT_RECIPES["random-search"]["setpoint"].ga.population_size
     assert random_search.episode_budget == ga.episode_budget == RECIPES["setpoint"].episode_budget
     assert cli.train_config(arguments, "ga", "gene", seed=None).ga.population_size == ga.ga.population_size
 

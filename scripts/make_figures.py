@@ -284,8 +284,8 @@ def figure_robustness() -> None:
 
 
 def tuning_reports() -> dict:
-    return {task: json.loads((TUNING / f"{task}.json").read_text())
-            for task in TASK_ORDER if (TUNING / f"{task}.json").exists()}
+    return {task: json.loads((TUNING / task / "ga-neuron.json").read_text())
+            for task in TASK_ORDER if (TUNING / task / "ga-neuron.json").exists()}
 
 
 def figure_tuning() -> None:

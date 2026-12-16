@@ -9,7 +9,11 @@ python scripts/tune.py setpoint
 python scripts/tune.py swingup --candidates 12 --finalists 3 --confirmation-runs 5
 python scripts/tune.py swingup-setpoint --candidates 0 --transfer-from setpoint swingup \
     --screening-runs 5 --confirmation-runs 0 --finalists 2
-python scripts/tune.py setpoint swingup swingup-setpoint --method random-search \
+for variant in ga:gene ga:none; do
+    python scripts/tune.py setpoint --variant "$variant"
+    python scripts/tune.py swingup --variant "$variant" --candidates 12 --finalists 3 --confirmation-runs 5
+done
+python scripts/tune.py setpoint swingup swingup-setpoint --variant random-search \
     --screening-runs 3 --confirmation-runs 4 --finalists 2
 
 for task in balance setpoint swingup; do
