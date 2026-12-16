@@ -153,6 +153,7 @@ def command_benchmark(args: argparse.Namespace) -> int:
         if method not in METHODS or crossover not in ("", *CROSSOVERS):
             raise ValueError(f"bad variant {variant!r}; use METHOD[:CROSSOVER], e.g. ga:neuron or random-search")
         variants[variant] = train_config(args, method, crossover or "neuron", seed=None)
+    environment_at_start = benchmark.environment()
     print(f"Benchmark on {args.task}: {args.runs} independent runs per variant, "
           f"{args.test_episodes} test episodes per run")
     records = benchmark.run_benchmark(variants, args.runs, args.test_episodes, args.workers, args.first_seed,
@@ -160,7 +161,7 @@ def command_benchmark(args: argparse.Namespace) -> int:
     print()
     print(benchmark.report(records))
     output = args.output or Path("results") / f"{args.task}.json"
-    benchmark.save_records(output, records, variants)
+    benchmark.save_records(output, records, variants, environment_at_start)
     print(f"\nRaw results saved to {output}")
     return 0
 
