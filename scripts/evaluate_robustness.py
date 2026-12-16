@@ -8,8 +8,7 @@ from ga_nn.benchmark import interquartile_mean, markdown_table, model_filename
 from ga_nn.model import load_controller
 from ga_nn.reference import A_PRIORI, VALIDATION_TUNED, reference_controller, reference_returns
 from ga_nn.simulate import Evaluator
-from ga_nn.tasks import TASKS
-from ga_nn.train import evaluation_seeds
+from ga_nn.tasks import TASKS, evaluation_seeds
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"

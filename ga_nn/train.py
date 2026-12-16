@@ -7,37 +7,26 @@ import numpy as np
 from .ga import GAConfig, GenerationStats, GeneticAlgorithm, RandomSearch
 from .network import MLP
 from .simulate import Evaluator
-from .tasks import Task
-
-TRAINING_SEED_LIMIT = 1_000_000_000
-VALIDATION_SEED_START = 1_000_000_000
-TEST_SEED_START = 3_000_000_000
+from .tasks import Task, evaluation_seeds, training_seeds
 
 METHODS = {"ga": GeneticAlgorithm, "random-search": RandomSearch}
 
 Log = Callable[[str], None]
 
 
-def evaluation_seeds(split: str, count: int) -> list[int]:
-    starts = {"validation": VALIDATION_SEED_START, "test": TEST_SEED_START}
-    if split not in starts:
-        raise ValueError(f"split must be 'validation' or 'test', got {split!r}")
-    return list(range(starts[split], starts[split] + count))
-
-
 @dataclass(frozen=True)
 class Recipe:
     hidden: Sequence[int]
-    population: int
     generations: int
     episodes: int
+    ga: GAConfig
 
 
 RECIPES = {
-    "balance": Recipe(hidden=(8,), population=50, generations=100, episodes=5),
-    "setpoint": Recipe(hidden=(16,), population=200, generations=300, episodes=4),
-    "swingup": Recipe(hidden=(16,), population=200, generations=1000, episodes=3),
-    "swingup-setpoint": Recipe(hidden=(24,), population=200, generations=1000, episodes=4),
+    "balance": Recipe(hidden=(8,), generations=100, episodes=5, ga=GAConfig(population_size=50)),
+    "setpoint": Recipe(hidden=(16,), generations=300, episodes=4, ga=GAConfig(population_size=200)),
+    "swingup": Recipe(hidden=(16,), generations=1000, episodes=3, ga=GAConfig(population_size=200)),
+    "swingup-setpoint": Recipe(hidden=(24,), generations=1000, episodes=4, ga=GAConfig(population_size=200)),
 }
 
 
@@ -50,16 +39,23 @@ class TrainConfig:
     generations: int = 100
     episodes: int = 5
     validation_episodes: int = 100
+    validation_interval: int = 10
     finalists: int = 5
     method: str = "ga"
-    early_stop: bool = True
+    stop_when_solved: bool = False
     seed: int | None = None
 
     def __post_init__(self) -> None:
         if self.method not in METHODS:
             raise ValueError(f"unknown method {self.method!r}; choose from {sorted(METHODS)}")
-        if min(self.generations, self.episodes, self.validation_episodes, self.finalists) < 1:
-            raise ValueError("generations, episodes, validation_episodes and finalists must be positive")
+        counts = (self.generations, self.episodes, self.validation_episodes, self.validation_interval, self.finalists)
+        if min(counts) < 1:
+            raise ValueError("generations, episodes, validation_episodes, validation_interval and finalists "
+                             "must be positive")
+
+    @property
+    def episode_budget(self) -> int:
+        return self.generations * self.ga.population_size * self.episodes
 
 
 @dataclass(frozen=True)
@@ -70,6 +66,8 @@ class TrainResult:
     history: list[GenerationStats]
     episodes_simulated: int
     seconds: float
+    generations_to_solve: int | None = None
+    episodes_to_solve: int | None = None
 
     @property
     def generations(self) -> int:
@@ -88,13 +86,15 @@ class ValidationBoard:
     def episodes_simulated(self) -> int:
         return len(self.scores) * len(self.seeds)
 
-    def score(self, genome: np.ndarray) -> float:
-        key = genome.tobytes()
-        if key not in self.scores:
+    def score(self, genomes: np.ndarray) -> float:
+        for genome in genomes:
+            key = genome.tobytes()
+            if key in self.scores:
+                continue
             self.scores[key] = float(self.evaluator(genome, self.seeds)[0])
             if self.scores[key] > self.best_score:
                 self.best_genome, self.best_score = genome.copy(), self.scores[key]
-        return self.scores[key]
+        return self.best_score
 
 
 class TrainingRun:
@@ -105,41 +105,56 @@ class TrainingRun:
         task = config.task
         self.network = MLP([task.observation_size, *config.hidden, 1], config.activation)
         self.evaluator = Evaluator(task, self.network)
-        self.optimiser = METHODS[config.method](config.ga, self.network.init_genome, self.rng,
+        self.optimizer = METHODS[config.method](config.ga, self.network.init_genome, self.rng,
                                                 self.network.neuron_groups())
         self.validation = ValidationBoard(self.evaluator, evaluation_seeds("validation", config.validation_episodes))
         self.training_episodes = 0
+        self.generations_to_solve: int | None = None
+        self.episodes_to_solve: int | None = None
+
+    @property
+    def episodes_simulated(self) -> int:
+        return self.training_episodes + self.validation.episodes_simulated
 
     def fitness(self, population: np.ndarray, generation: int) -> np.ndarray:
-        seeds = self.rng.integers(0, TRAINING_SEED_LIMIT, size=self.config.episodes)
+        seeds = training_seeds(self.rng, self.config.episodes)
         self.training_episodes += len(population) * len(seeds)
         return self.evaluator(population, seeds)
 
-    def should_stop(self, stats: GenerationStats, best_genome: np.ndarray) -> bool:
+    def is_checkpoint(self, generation: int) -> bool:
+        last = generation == self.config.generations - 1
+        return last or (generation + 1) % self.config.validation_interval == 0
+
+    def after_generation(self, stats: GenerationStats, ranked_population: np.ndarray) -> bool:
         self.log(f"gen {stats.generation:4d} | best {stats.best:7.1f} | mean {stats.mean:7.1f} | "
                  f"worst {stats.worst:7.1f} | {stats.seconds:5.2f}s")
-        solved_score = self.config.task.solved_score
-        if not self.config.early_stop or stats.best < solved_score:
+        if not self.is_checkpoint(stats.generation):
             return False
-        score = self.validation.score(best_genome)
-        self.log(f"           validation over {len(self.validation.seeds)} held-out episodes: {score:.1f}")
-        return score >= solved_score
+        best = self.validation.score(ranked_population[:self.config.finalists])
+        self.log(f"           best validation score so far ({len(self.validation.seeds)} held-out episodes): "
+                 f"{best:.1f}")
+        solved = best >= self.config.task.solved_score
+        if solved and self.generations_to_solve is None:
+            self.generations_to_solve = stats.generation + 1
+            self.episodes_to_solve = self.episodes_simulated
+        return solved and self.config.stop_when_solved
 
     def run(self) -> TrainResult:
         started = time.perf_counter()
         config = self.config
         self.log(f"Task {config.task.name}: network {self.network.layer_sizes} "
                  f"({self.network.num_params} parameters), {config.method}, {config.ga}")
-        result = self.optimiser.run(self.fitness, config.generations, self.should_stop)
-        for genome in result.final_population[:config.finalists]:
-            self.validation.score(genome)
+        result = self.optimizer.run(self.fitness, config.generations, self.after_generation)
+        self.validation.score(result.final_population[:config.finalists])
         return TrainResult(
             network=self.network,
             genome=self.validation.best_genome,
             validation_score=self.validation.best_score,
             history=result.history,
-            episodes_simulated=self.training_episodes + self.validation.episodes_simulated,
+            episodes_simulated=self.episodes_simulated,
             seconds=time.perf_counter() - started,
+            generations_to_solve=self.generations_to_solve,
+            episodes_to_solve=self.episodes_to_solve,
         )
 
 

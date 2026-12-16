@@ -74,6 +74,7 @@ def test_next_generation_keeps_size_and_elites_without_aliasing(size):
         {"crossover_rate": 1.5},
         {"mutation_rate": -0.1},
         {"mutation_sigma": -1.0},
+        {"crossover": "group"},
     ],
 )
 def test_invalid_config_is_rejected(kwargs):
@@ -81,14 +82,14 @@ def test_invalid_config_is_rejected(kwargs):
         GAConfig(**kwargs)
 
 
-def test_ga_maximises_a_simple_function_and_elitism_never_loses_the_best():
+def test_ga_maximizes_a_simple_function_and_elitism_never_loses_the_best():
     target = np.linspace(-1, 1, 10)
 
     def evaluate(population, generation):
         return -np.sum((population - target) ** 2, axis=1)
 
     rng = np.random.default_rng(42)
-    ga = GeneticAlgorithm(GAConfig(population_size=40), lambda r: r.normal(size=10), rng)
+    ga = GeneticAlgorithm(GAConfig(population_size=40, crossover="gene"), lambda r: r.normal(size=10), rng)
     result = ga.run(evaluate, generations=200)
     assert result.best_fitness > -0.05
     assert len(result.history) == 200
@@ -96,15 +97,24 @@ def test_ga_maximises_a_simple_function_and_elitism_never_loses_the_best():
     assert all(b2 >= b1 for b1, b2 in pairwise(best))
 
 
-def test_should_stop_ends_the_run_early():
-    ga = GeneticAlgorithm(GAConfig(population_size=4), lambda r: r.normal(size=2), np.random.default_rng(0))
-    result = ga.run(lambda pop, gen: np.zeros(len(pop)), 100, should_stop=lambda stats, genome: stats.generation == 3)
+def test_after_generation_sees_the_ranked_population_and_can_end_the_run():
+    ga = GeneticAlgorithm(GAConfig(population_size=4, crossover="gene"), lambda r: r.normal(size=2),
+                          np.random.default_rng(0))
+    seen = []
+
+    def after_generation(stats, ranked):
+        seen.append(-np.abs(ranked).sum(axis=1))
+        return stats.generation == 3
+
+    result = ga.run(lambda pop, gen: -np.abs(pop).sum(axis=1), 100, after_generation)
     assert len(result.history) == 4
+    assert all(np.all(np.diff(fitness) <= 0) for fitness in seen)
 
 
 def test_runs_are_reproducible_with_a_seed():
     def run():
-        ga = GeneticAlgorithm(GAConfig(population_size=10), lambda r: r.normal(size=4), np.random.default_rng(7))
+        ga = GeneticAlgorithm(GAConfig(population_size=10), lambda r: r.normal(size=4), np.random.default_rng(7),
+                              np.array([0, 0, 1, 1]))
         return ga.run(lambda pop, gen: -np.abs(pop).sum(axis=1), 20).best_genome
 
     np.testing.assert_array_equal(run(), run())
@@ -132,7 +142,7 @@ def test_crossover_only_rearranges_parental_genes_per_locus():
         assert sorted([c1[i], c2[i]]) == sorted([a[i], b[i]])
 
 
-def test_group_crossover_keeps_groups_together():
+def test_neuron_crossover_keeps_each_neuron_together():
     rng = np.random.default_rng(0)
     groups = np.repeat(np.arange(10), 5)
     a, b = np.zeros(50), np.ones(50)
@@ -162,18 +172,27 @@ def test_elites_are_not_mutated_but_children_are():
     assert np.all(new[3:] != 0)
 
 
-def test_group_crossover_needs_groups():
+def test_neuron_crossover_needs_one_neuron_id_per_gene():
     with pytest.raises(ValueError):
-        GeneticAlgorithm(GAConfig(population_size=4, crossover="group"), lambda r: r.normal(size=3))
+        GeneticAlgorithm(GAConfig(population_size=4, crossover="neuron"), lambda r: r.normal(size=3))
     with pytest.raises(ValueError):
-        GeneticAlgorithm(GAConfig(population_size=4), lambda r: r.normal(size=3), gene_groups=np.zeros(2, int))
+        GeneticAlgorithm(GAConfig(population_size=4), lambda r: r.normal(size=3), neuron_groups=np.zeros(2, int))
+
+
+def test_mutation_only_children_are_mutated_copies_of_one_parent():
+    rng = np.random.default_rng(0)
+    population = np.repeat(np.arange(6.0)[:, None], 8, axis=1)
+    config = GAConfig(population_size=6, elite_count=0, crossover="none", crossover_rate=1.0, mutation_rate=0.0)
+    new = next_generation(population, np.arange(6.0), config, rng)
+    assert all(len(set(child)) == 1 for child in new)
 
 
 def test_random_search_keeps_elites_and_draws_fresh_genomes():
     from ga_nn.ga import RandomSearch
 
     rng = np.random.default_rng(0)
-    search = RandomSearch(GAConfig(population_size=6, elite_count=2), lambda r: r.normal(size=3), rng)
+    search = RandomSearch(GAConfig(population_size=6, elite_count=2, crossover="none"), lambda r: r.normal(size=3),
+                          rng)
     old = search.population.copy()
     fitness = np.arange(6.0)
     new = search.breed(fitness)
@@ -182,7 +201,8 @@ def test_random_search_keeps_elites_and_draws_fresh_genomes():
 
 
 def test_final_population_is_sorted_best_first():
-    ga = GeneticAlgorithm(GAConfig(population_size=8), lambda r: r.normal(size=2), np.random.default_rng(0))
+    ga = GeneticAlgorithm(GAConfig(population_size=8, crossover="gene"), lambda r: r.normal(size=2),
+                          np.random.default_rng(0))
     result = ga.run(lambda pop, gen: -np.abs(pop).sum(axis=1), 5)
     assert np.all(np.diff(result.final_fitness) <= 0)
     np.testing.assert_array_equal(result.final_population[0], result.best_genome)
@@ -195,6 +215,7 @@ def test_elites_keep_their_place_on_ties():
 
 
 def test_non_finite_fitness_is_an_error():
-    ga = GeneticAlgorithm(GAConfig(population_size=4), lambda r: r.normal(size=2), np.random.default_rng(0))
+    ga = GeneticAlgorithm(GAConfig(population_size=4, crossover="gene"), lambda r: r.normal(size=2),
+                          np.random.default_rng(0))
     with pytest.raises(ValueError, match="non-finite"):
         ga.run(lambda pop, gen: np.array([1.0, np.nan, 0.0, 2.0]), 3)
