@@ -6,7 +6,7 @@ import pytest
 from ga_nn.ga import GAConfig
 from ga_nn.simulate import Evaluator
 from ga_nn.tasks import TASKS, TEST_SEEDS_START, TRAINING_SEEDS_END, VALIDATION_SEEDS_START, evaluation_seeds
-from ga_nn.train import TrainConfig, TrainingRun, train
+from ga_nn.train import TrainConfig, TrainingRun, checkpoint_generations, train
 
 SMALL = {
     "task": TASKS["balance"].with_options(max_steps=100),
@@ -15,7 +15,7 @@ SMALL = {
     "generations": 4,
     "episodes": 2,
     "validation_episodes": 10,
-    "validation_interval": 2,
+    "checkpoints": 2,
 }
 
 
@@ -44,14 +44,16 @@ def test_returned_genome_is_the_best_validated_one_and_every_episode_is_counted(
     assert result.episodes_simulated == 4 * 10 * 2 + validated * 10
 
 
-def test_validation_checkpoints_every_interval_and_at_the_last_generation():
-    run = TrainingRun(TrainConfig(**{**SMALL, "generations": 25, "validation_interval": 10}), log=None)
-    assert [g for g in range(25) if run.is_checkpoint(g)] == [9, 19, 24]
+def test_checkpoints_are_evenly_spaced_and_include_the_last_generation():
+    assert sorted(checkpoint_generations(25, 5)) == [4, 9, 14, 19, 24]
+    assert sorted(checkpoint_generations(10, 3)) == [3, 6, 9]
+    assert sorted(checkpoint_generations(3, 50)) == [0, 1, 2]
+    assert len(checkpoint_generations(2400, 50)) == len(checkpoint_generations(75, 50)) == 50
 
 
 def test_full_budget_by_default_and_the_first_solving_checkpoint_is_recorded():
     config = TrainConfig(task=TASKS["balance"], hidden=(8,), ga=GAConfig(population_size=50), generations=30,
-                         episodes=5, seed=0)
+                         episodes=5, checkpoints=3, seed=0)
     full = train(config, log=None)
     assert full.generations == 30
     assert full.validation_score >= config.task.solved_score
@@ -70,7 +72,7 @@ def test_invalid_settings_are_rejected():
     with pytest.raises(ValueError):
         TrainConfig(task=TASKS["balance"], method="gradient-descent")
     with pytest.raises(ValueError):
-        TrainConfig(task=TASKS["balance"], validation_interval=0)
+        TrainConfig(task=TASKS["balance"], checkpoints=0)
 
 
 def test_episode_budget():

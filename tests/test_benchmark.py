@@ -51,7 +51,7 @@ def test_benchmark_end_to_end(tmp_path):
     benchmark.save_records(tmp_path / "r.json", records, variants)
     saved = json.loads((tmp_path / "r.json").read_text())
     assert len(saved["runs"]) == 4
-    assert saved["variants"]["ga:neuron"]["validation_interval"] == 10
+    assert saved["variants"]["ga:neuron"]["checkpoints"] == 50
     assert saved["environment"]["numpy"] == np.__version__
     assert benchmark.load_records(tmp_path / "r.json") == records
     assert "ga:neuron vs random-search" in benchmark.report(records)

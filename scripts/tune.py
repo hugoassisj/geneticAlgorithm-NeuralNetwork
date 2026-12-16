@@ -1,7 +1,7 @@
 import argparse
 import dataclasses
 import json
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -55,12 +55,14 @@ def validation_score(job: tuple[int, TrainConfig]) -> dict:
 
 def evaluate(configs: list[TrainConfig], indices: list[int], seeds: list[int], workers: int | None) -> list[dict]:
     jobs = [(index, dataclasses.replace(configs[index], seed=seed)) for seed in seeds for index in indices]
+    runs = []
     with ProcessPoolExecutor(max_workers=workers) as executor:
-        runs = list(executor.map(validation_score, jobs))
-    for run in runs:
-        print(f"  config {run['config']:2d} seed {run['seed']}: validation {run['validation_score']:7.1f} "
-              f"({run['seconds']:.0f} s)")
-    return runs
+        for future in as_completed([executor.submit(validation_score, job) for job in jobs]):
+            run = future.result()
+            runs.append(run)
+            print(f"  config {run['config']:2d} seed {run['seed']}: validation {run['validation_score']:7.1f} "
+                  f"({run['seconds']:.0f} s)", flush=True)
+    return sorted(runs, key=lambda run: (run["config"], run["seed"]))
 
 
 def mean_scores(runs: list[dict]) -> dict[int, float]:
@@ -75,7 +77,8 @@ def tune(task: str, candidates: int, screening_seeds: list[int], confirmation_se
     baseline = recipe_config(task)
     rng = np.random.default_rng(list(TASKS).index(task))
     configs = [baseline] + [sampled_config(task, baseline.episode_budget, rng) for _ in range(candidates)]
-    print(f"{task}: budget {baseline.episode_budget:,} training episodes per run, {len(configs)} configurations")
+    print(f"{task}: budget {baseline.episode_budget:,} training episodes per run, {len(configs)} configurations",
+          flush=True)
     screening = evaluate(configs, list(range(len(configs))), screening_seeds, workers)
     ranked = sorted((item for item in mean_scores(screening).items() if item[0] != 0), key=lambda item: -item[1])
     shortlist = [0, *sorted(index for index, _ in ranked[:finalists])]
