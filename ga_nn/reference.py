@@ -239,15 +239,17 @@ def reference_returns(task: Task, controller: Policy, seeds: Iterable[int]) -> n
 
 UPRIGHT_GRID: dict[str, tuple[float, ...]] = {
     "position_scale": (physics.TRACK_LIMIT, 1.0, 0.5, 0.25, 0.125, 0.0625),
-    "angle_scale": (tasks.GYMNASIUM_ANGLE_LIMIT, tasks.GYMNASIUM_ANGLE_LIMIT / 2, tasks.GYMNASIUM_ANGLE_LIMIT / 4),
+    "angle_scale": tuple(tasks.GYMNASIUM_ANGLE_LIMIT * factor for factor in (2.0, 1.0, 0.5, 0.25)),
     "position_error_limit": (math.inf, 1.0, 0.5, 0.25),
 }
 SWINGUP_GRID: dict[str, tuple[float, ...]] = {
-    **UPRIGHT_GRID,
+    "position_scale": (1.0, 0.5, 0.25, 0.125, 0.0625),
+    "angle_scale": tuple(tasks.GYMNASIUM_ANGLE_LIMIT * factor for factor in (2.0, 1.0, 0.5)),
+    "position_error_limit": (math.inf, 1.0, 0.5),
     "acceleration_limit": (ACTUATOR_ACCELERATION, ACTUATOR_ACCELERATION / 2),
-    "energy_gain": (3.0, 10.0, 30.0, 100.0, 300.0),
+    "energy_gain": (1.0, 3.0, 10.0, 30.0, 100.0, 300.0),
     "centering_frequency": (0.5, 1.0, 2.0),
-    "capture_angle": (tasks.GYMNASIUM_ANGLE_LIMIT, math.radians(20), math.radians(30), math.radians(45)),
+    "capture_angle": tuple(math.radians(degrees) for degrees in (12, 30, 45, 60, 90)),
 }
 
 
