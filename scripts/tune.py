@@ -10,10 +10,15 @@ import numpy as np
 from ga_nn.benchmark import config_as_dict, environment
 from ga_nn.ga import GAConfig
 from ga_nn.tasks import TASKS
-from ga_nn.train import RECIPES, TrainConfig, train
+from ga_nn.train import Recipe, TrainConfig, train
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "results" / "tuning"
+INITIAL_RECIPES = {
+    "setpoint": Recipe(hidden=(16,), generations=300, episodes=4, ga=GAConfig(population_size=200)),
+    "swingup": Recipe(hidden=(16,), generations=1000, episodes=3, ga=GAConfig(population_size=200)),
+    "swingup-setpoint": Recipe(hidden=(24,), generations=1000, episodes=4, ga=GAConfig(population_size=200)),
+}
 SPACE = {
     "hidden": [8, 16, 32, 64],
     "population_size": [50, 100, 200, 400],
@@ -28,10 +33,10 @@ def log_uniform(rng: np.random.Generator, low: float, high: float) -> float:
     return float(np.exp(rng.uniform(np.log(low), np.log(high))))
 
 
-def recipe_config(task: str, method: str) -> TrainConfig:
-    recipe = RECIPES[task]
+def initial_config(task: str) -> TrainConfig:
+    recipe = INITIAL_RECIPES[task]
     return TrainConfig(task=TASKS[task], hidden=tuple(recipe.hidden), ga=recipe.ga, generations=recipe.generations,
-                       episodes=recipe.episodes, method=method)
+                       episodes=recipe.episodes)
 
 
 def random_search_grid(baseline: TrainConfig) -> list[TrainConfig]:
@@ -93,14 +98,15 @@ def mean_scores(runs: list[dict]) -> dict[int, float]:
 def tune(task: str, method: str, candidates: int, transfer_from: list[str], screening_seeds: list[int],
          confirmation_seeds: list[int], finalists: int, workers: int | None) -> dict:
     environment_at_start = environment()
-    baseline = recipe_config(task, method)
-    configs = [baseline]
+    budget = initial_config(task).episode_budget
     if method == "random-search":
-        configs += random_search_grid(baseline)
+        baseline = dataclasses.replace(transferred_config(task, budget, task), method=method)
+        configs = [baseline, *random_search_grid(baseline)]
     else:
+        baseline = initial_config(task)
         rng = np.random.default_rng(list(TASKS).index(task))
-        configs += [transferred_config(task, baseline.episode_budget, source) for source in transfer_from]
-        configs += [sampled_config(task, baseline.episode_budget, rng) for _ in range(candidates)]
+        configs = [baseline, *(transferred_config(task, budget, source) for source in transfer_from)]
+        configs += [sampled_config(task, budget, rng) for _ in range(candidates)]
     print(f"{task}: budget {baseline.episode_budget:,} training episodes per run, {len(configs)} configurations",
           flush=True)
     screening = evaluate(configs, list(range(len(configs))), screening_seeds, workers)
@@ -112,7 +118,7 @@ def tune(task: str, method: str, candidates: int, transfer_from: list[str], scre
     if final[0] >= final[winner]:
         winner = 0
     print(f"{task}: selected configuration {winner} (mean validation {final[winner]:.1f}; "
-          f"current recipe {final[0]:.1f})")
+          f"starting configuration {final[0]:.1f})")
     return {
         "task": task,
         "method": method,
@@ -134,11 +140,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Random search with successive halving over the GA and network "
                                                  "settings, at the task's episode budget, scored on validation "
                                                  "episodes only.")
-    parser.add_argument("tasks", nargs="+", choices=sorted(RECIPES))
+    parser.add_argument("tasks", nargs="+", choices=list(INITIAL_RECIPES))
     parser.add_argument("--method", choices=["ga", "random-search"], default="ga",
                         help="random-search tries every population size and episode count of the space instead")
     parser.add_argument("--candidates", type=int, default=16, help="random configurations besides the recipe")
-    parser.add_argument("--transfer-from", nargs="*", default=[], choices=sorted(RECIPES),
+    parser.add_argument("--transfer-from", nargs="*", default=[], choices=list(INITIAL_RECIPES),
                         help="also try the configuration selected for these tasks, at this task's budget")
     parser.add_argument("--first-seed", type=int, default=1000)
     parser.add_argument("--screening-runs", type=int, default=3)

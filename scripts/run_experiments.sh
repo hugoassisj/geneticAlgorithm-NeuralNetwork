@@ -9,6 +9,8 @@ python scripts/tune.py setpoint
 python scripts/tune.py swingup --candidates 12 --finalists 3 --confirmation-runs 5
 python scripts/tune.py swingup-setpoint --candidates 0 --transfer-from setpoint swingup \
     --screening-runs 5 --confirmation-runs 0 --finalists 2
+python scripts/tune.py setpoint swingup swingup-setpoint --method random-search \
+    --screening-runs 3 --confirmation-runs 4 --finalists 2
 
 for task in balance setpoint swingup; do
     benchmark --task "$task" --runs 30 --first-seed 100 \
