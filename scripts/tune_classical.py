@@ -13,9 +13,12 @@ OUTPUT = ROOT / "results" / "tuning" / "classical.json"
 def main() -> None:
     parser = argparse.ArgumentParser(description="Grid search of the classical controllers' settings on the "
                                                  "validation episodes; checks the result against VALIDATION_TUNED.")
-    parser.add_argument("tasks", nargs="*", default=list(VALIDATION_TUNED), choices=list(VALIDATION_TUNED))
+    parser.add_argument("tasks", nargs="*", help=f"any of {', '.join(VALIDATION_TUNED)} (default: all)")
+    tasks = parser.parse_args().tasks or list(VALIDATION_TUNED)
+    if unknown := set(tasks) - set(VALIDATION_TUNED):
+        parser.error(f"unknown task: {', '.join(sorted(unknown))}")
     report = {}
-    for name in parser.parse_args().tasks:
+    for name in tasks:
         result = tune_on_validation(TASKS[name])
         grid = tuning_grid(TASKS[name])
         report[name] = {
