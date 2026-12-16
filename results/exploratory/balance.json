@@ -1,0 +1,1998 @@
+{
+ "variants": {
+  "ga:neuron": {
+   "task": {
+    "angle_limit": 0.20943951023931953,
+    "continuous": false,
+    "integrator": "euler",
+    "max_steps": 500,
+    "name": "balance",
+    "normalize_observations": false,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "alive",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.95,
+    "start": "upright"
+   },
+   "hidden": [
+    8
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 50,
+    "elite_count": 2,
+    "tournament_size": 3,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.1,
+    "mutation_sigma": 0.2,
+    "crossover": "group"
+   },
+   "generations": 100,
+   "episodes": 5,
+   "validation_episodes": 100,
+   "method": "ga"
+  },
+  "ga:gene": {
+   "task": {
+    "angle_limit": 0.20943951023931953,
+    "continuous": false,
+    "integrator": "euler",
+    "max_steps": 500,
+    "name": "balance",
+    "normalize_observations": false,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "alive",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.95,
+    "start": "upright"
+   },
+   "hidden": [
+    8
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 50,
+    "elite_count": 2,
+    "tournament_size": 3,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.1,
+    "mutation_sigma": 0.2,
+    "crossover": "gene"
+   },
+   "generations": 100,
+   "episodes": 5,
+   "validation_episodes": 100,
+   "method": "ga"
+  },
+  "ga:none": {
+   "task": {
+    "angle_limit": 0.20943951023931953,
+    "continuous": false,
+    "integrator": "euler",
+    "max_steps": 500,
+    "name": "balance",
+    "normalize_observations": false,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "alive",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.95,
+    "start": "upright"
+   },
+   "hidden": [
+    8
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 50,
+    "elite_count": 2,
+    "tournament_size": 3,
+    "crossover_rate": 0.0,
+    "mutation_rate": 0.1,
+    "mutation_sigma": 0.2,
+    "crossover": "gene"
+   },
+   "generations": 100,
+   "episodes": 5,
+   "validation_episodes": 100,
+   "method": "ga"
+  },
+  "random-search": {
+   "task": {
+    "angle_limit": 0.20943951023931953,
+    "continuous": false,
+    "integrator": "euler",
+    "max_steps": 500,
+    "name": "balance",
+    "normalize_observations": false,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "alive",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.95,
+    "start": "upright"
+   },
+   "hidden": [
+    8
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 50,
+    "elite_count": 2,
+    "tournament_size": 3,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.1,
+    "mutation_sigma": 0.2,
+    "crossover": "group"
+   },
+   "generations": 100,
+   "episodes": 5,
+   "validation_episodes": 100,
+   "method": "random-search"
+  }
+ },
+ "runs": [
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 100,
+   "generations": 4,
+   "episodes_simulated": 1600,
+   "seconds": 0.46,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    468.8,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    83.97,
+    148.53,
+    169.86,
+    206.96
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 100,
+   "generations": 4,
+   "episodes_simulated": 1500,
+   "seconds": 0.32,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    468.8,
+    452.6,
+    443.0,
+    500.0
+   ],
+   "mean_history": [
+    83.97,
+    103.64,
+    130.23,
+    159.79
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 100,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.41,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    468.8,
+    442.0,
+    500.0
+   ],
+   "mean_history": [
+    83.97,
+    103.5,
+    163.72
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 100,
+   "generations": 9,
+   "episodes_simulated": 2750,
+   "seconds": 0.7,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    468.8,
+    478.4,
+    467.2,
+    435.4,
+    471.0,
+    481.4,
+    453.6,
+    491.8,
+    500.0
+   ],
+   "mean_history": [
+    83.97,
+    54.94,
+    76.32,
+    55.85,
+    70.12,
+    61.65,
+    59.42,
+    59.21,
+    76.02
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 101,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.18,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    79.5
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 101,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    79.5
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 101,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.25,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    79.5
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 101,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    79.5
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 102,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    71.51
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 102,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    71.51
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 102,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    71.51
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 102,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.22,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    71.51
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 103,
+   "generations": 5,
+   "episodes_simulated": 1750,
+   "seconds": 0.41,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    429.4,
+    427.0,
+    467.0,
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    65.33,
+    119.24,
+    149.72,
+    133.93,
+    155.8
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 103,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.25,
+   "validation_score": 485.99,
+   "test_score": 480.47,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 480.47,
+   "mujoco_score": 498.72,
+   "mujoco_solved": true,
+   "best_history": [
+    429.4,
+    375.8,
+    498.8
+   ],
+   "mean_history": [
+    65.33,
+    89.34,
+    124.04
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 103,
+   "generations": 4,
+   "episodes_simulated": 1500,
+   "seconds": 0.35,
+   "validation_score": 496.0,
+   "test_score": 496.31,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 496.31,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    429.4,
+    414.0,
+    421.0,
+    491.0
+   ],
+   "mean_history": [
+    65.33,
+    92.07,
+    150.35,
+    184.36
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 103,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.24,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    429.4,
+    394.6,
+    500.0
+   ],
+   "mean_history": [
+    65.33,
+    59.72,
+    72.96
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 104,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.24,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    83.74,
+    79.01
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 104,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.18,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    83.74,
+    92.5
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 104,
+   "generations": 2,
+   "episodes_simulated": 1100,
+   "seconds": 0.31,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    83.74,
+    166.69
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 104,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.28,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    83.74,
+    59.5
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 105,
+   "generations": 4,
+   "episodes_simulated": 1500,
+   "seconds": 0.28,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    403.0,
+    417.2,
+    402.0,
+    500.0
+   ],
+   "mean_history": [
+    62.2,
+    76.52,
+    73.1,
+    106.3
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 105,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.25,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    403.0,
+    304.6,
+    500.0
+   ],
+   "mean_history": [
+    62.2,
+    59.08,
+    103.19
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 105,
+   "generations": 4,
+   "episodes_simulated": 1700,
+   "seconds": 0.28,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    403.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    62.2,
+    116.95,
+    206.96,
+    280.56
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 105,
+   "generations": 4,
+   "episodes_simulated": 1500,
+   "seconds": 0.23,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    403.0,
+    394.0,
+    415.6,
+    500.0
+   ],
+   "mean_history": [
+    62.2,
+    58.74,
+    59.96,
+    86.98
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 106,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    68.62
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 106,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.22,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    68.62
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 106,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    68.62
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 106,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.13,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    68.62
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 107,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    69.36
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 107,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    69.36
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 107,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    69.36
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 107,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.25,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    69.36
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 108,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.19,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    71.76
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 108,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.22,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    71.76
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 108,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.17,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    71.76
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 108,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.23,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    71.76
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 109,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.27,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    372.8,
+    500.0
+   ],
+   "mean_history": [
+    52.67,
+    90.22
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 109,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.18,
+   "validation_score": 497.81,
+   "test_score": 495.37,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 495.37,
+   "mujoco_score": 499.81,
+   "mujoco_solved": true,
+   "best_history": [
+    372.8,
+    493.2
+   ],
+   "mean_history": [
+    52.67,
+    82.34
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 109,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.23,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    372.8,
+    412.8,
+    500.0
+   ],
+   "mean_history": [
+    52.67,
+    80.34,
+    117.14
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 109,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.26,
+   "validation_score": 500.0,
+   "test_score": 499.94,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 499.94,
+   "mujoco_score": 499.92,
+   "mujoco_solved": true,
+   "best_history": [
+    372.8,
+    500.0
+   ],
+   "mean_history": [
+    52.67,
+    77.27
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 110,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.16,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    50.84
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 110,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.12,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    50.84
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 110,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.12,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    50.84
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 110,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.19,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    50.84
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 111,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.22,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    66.22
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 111,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.2,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    66.22
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 111,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    66.22
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 111,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.22,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    66.22
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 112,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.18,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    418.8,
+    500.0
+   ],
+   "mean_history": [
+    60.24,
+    98.38
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 112,
+   "generations": 4,
+   "episodes_simulated": 1500,
+   "seconds": 0.31,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    418.8,
+    358.2,
+    413.8,
+    500.0
+   ],
+   "mean_history": [
+    60.24,
+    64.02,
+    100.04,
+    100.98
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 112,
+   "generations": 5,
+   "episodes_simulated": 1750,
+   "seconds": 0.27,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    418.8,
+    416.2,
+    395.2,
+    490.0,
+    500.0
+   ],
+   "mean_history": [
+    60.24,
+    82.92,
+    104.8,
+    153.28,
+    158.43
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 112,
+   "generations": 4,
+   "episodes_simulated": 1500,
+   "seconds": 0.24,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    418.8,
+    423.4,
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    60.24,
+    57.4,
+    98.1,
+    75.16
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 113,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.36,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    435.4,
+    427.8,
+    500.0
+   ],
+   "mean_history": [
+    47.39,
+    72.17,
+    108.43
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 113,
+   "generations": 3,
+   "episodes_simulated": 1350,
+   "seconds": 0.32,
+   "validation_score": 499.54,
+   "test_score": 499.87,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 499.87,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    435.4,
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    47.39,
+    103.88,
+    128.52
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 113,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.19,
+   "validation_score": 489.31,
+   "test_score": 485.6,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 485.6,
+   "mujoco_score": 486.08,
+   "mujoco_solved": true,
+   "best_history": [
+    435.4,
+    480.0
+   ],
+   "mean_history": [
+    47.39,
+    91.14
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 113,
+   "generations": 5,
+   "episodes_simulated": 1850,
+   "seconds": 0.37,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    435.4,
+    500.0,
+    405.0,
+    453.6,
+    500.0
+   ],
+   "mean_history": [
+    47.39,
+    79.41,
+    62.72,
+    74.86,
+    75.32
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 114,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.22,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    413.0,
+    413.4,
+    500.0
+   ],
+   "mean_history": [
+    59.78,
+    69.53,
+    115.64
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 114,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.37,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    413.0,
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    59.78,
+    119.0,
+    137.97
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 114,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.27,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    413.0,
+    500.0
+   ],
+   "mean_history": [
+    59.78,
+    136.88
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 114,
+   "generations": 3,
+   "episodes_simulated": 1250,
+   "seconds": 0.29,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    413.0,
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    59.78,
+    70.4,
+    107.28
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 115,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.11,
+   "validation_score": 494.91,
+   "test_score": 494.18,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 494.18,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    494.2
+   ],
+   "mean_history": [
+    45.43
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 115,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 494.91,
+   "test_score": 494.18,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 494.18,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    494.2
+   ],
+   "mean_history": [
+    45.43
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 115,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.18,
+   "validation_score": 494.91,
+   "test_score": 494.18,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 494.18,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    494.2
+   ],
+   "mean_history": [
+    45.43
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 115,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.18,
+   "validation_score": 494.91,
+   "test_score": 494.18,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 494.18,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    494.2
+   ],
+   "mean_history": [
+    45.43
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 116,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.22,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    60.87
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 116,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.21,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    60.87
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 116,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.22,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    60.87
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 116,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    60.87
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 117,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.24,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 499.99,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    58.02
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 117,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 499.99,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    58.02
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 117,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 499.99,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    58.02
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 117,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.18,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 499.99,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    58.02
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 118,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    64.54
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 118,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.23,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    64.54
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 118,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.15,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    64.54
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 118,
+   "generations": 1,
+   "episodes_simulated": 750,
+   "seconds": 0.14,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    500.0
+   ],
+   "mean_history": [
+    64.54
+   ]
+  },
+  {
+   "variant": "ga:neuron",
+   "task": "balance",
+   "seed": 119,
+   "generations": 3,
+   "episodes_simulated": 1350,
+   "seconds": 0.38,
+   "validation_score": 499.53,
+   "test_score": 499.7,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 499.7,
+   "mujoco_score": 497.57,
+   "mujoco_solved": true,
+   "best_history": [
+    381.0,
+    500.0,
+    500.0
+   ],
+   "mean_history": [
+    48.51,
+    105.14,
+    151.96
+   ]
+  },
+  {
+   "variant": "ga:gene",
+   "task": "balance",
+   "seed": 119,
+   "generations": 4,
+   "episodes_simulated": 1500,
+   "seconds": 0.39,
+   "validation_score": 499.1,
+   "test_score": 498.54,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 498.54,
+   "mujoco_score": 495.88,
+   "mujoco_solved": true,
+   "best_history": [
+    381.0,
+    408.4,
+    439.8,
+    500.0
+   ],
+   "mean_history": [
+    48.51,
+    69.62,
+    122.71,
+    180.47
+   ]
+  },
+  {
+   "variant": "ga:none",
+   "task": "balance",
+   "seed": 119,
+   "generations": 5,
+   "episodes_simulated": 1750,
+   "seconds": 0.42,
+   "validation_score": 500.0,
+   "test_score": 500.0,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 500.0,
+   "mujoco_score": 500.0,
+   "mujoco_solved": true,
+   "best_history": [
+    381.0,
+    432.4,
+    385.4,
+    431.2,
+    500.0
+   ],
+   "mean_history": [
+    48.51,
+    74.51,
+    92.53,
+    131.15,
+    201.3
+   ]
+  },
+  {
+   "variant": "random-search",
+   "task": "balance",
+   "seed": 119,
+   "generations": 2,
+   "episodes_simulated": 1000,
+   "seconds": 0.29,
+   "validation_score": 498.01,
+   "test_score": 497.13,
+   "solved_score": 475.0,
+   "solved": true,
+   "gymnasium_score": 497.13,
+   "mujoco_score": 499.84,
+   "mujoco_solved": true,
+   "best_history": [
+    381.0,
+    500.0
+   ],
+   "mean_history": [
+    48.51,
+    88.86
+   ]
+  }
+ ]
+}
