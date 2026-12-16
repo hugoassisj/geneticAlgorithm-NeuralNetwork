@@ -7,8 +7,10 @@ import numpy as np
 from matplotlib.colors import to_hex, to_rgb
 from matplotlib.patches import Arc, Circle, FancyArrowPatch, FancyBboxPatch, Rectangle
 
+from ga_nn.train import RECIPES, TrainConfig
+
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "docs" / "img" / "system_diagram.png"
+OUTPUT = ROOT / "docs" / "figures" / "system_diagram.png"
 
 INK, SECONDARY_INK, GRID = "#191919", "#666666", "#e6e6e6"
 CARD_EDGE, PANEL = "#d0d0d0", "#f3f3f3"
@@ -25,6 +27,25 @@ PROTOCOL_ROW = (1.5, 9.0)
 DESCRIPTION_TOP = {TOP_ROW[1]: 7.6, BOTTOM_ROW[1]: 5.7}
 FIGURE_SIZE = (13.55, 7.8)
 LIMITS = ((0.0, 135.5), (0.0, 78.0))
+
+
+
+def span(values, pattern: str = "{:g}") -> str:
+    low, high = min(values), max(values)
+    return pattern.format(low) if low == high else f"{pattern.format(low)}–{pattern.format(high)}"
+
+
+SETTINGS = {
+    "population": span([recipe.ga.population_size for recipe in RECIPES.values()]),
+    "hidden": span([recipe.hidden[0] for recipe in RECIPES.values()]),
+    "episodes": span([recipe.episodes for recipe in RECIPES.values()]),
+    "tournament": span([recipe.ga.tournament_size for recipe in RECIPES.values()]),
+    "elites": span([recipe.ga.elite_count for recipe in RECIPES.values()]),
+    "crossover_rate": span([recipe.ga.crossover_rate for recipe in RECIPES.values()]),
+    "mutation_rate": span([recipe.ga.mutation_rate for recipe in RECIPES.values()]),
+    "mutation_sigma": span([recipe.ga.mutation_sigma for recipe in RECIPES.values()]),
+    "validation_episodes": TrainConfig.validation_episodes,
+}
 
 RNG = np.random.default_rng(7)
 BLUE_TINTS = (0.3, 0.5, 0.7, 0.85, 1.0)
@@ -136,7 +157,8 @@ def draw_population(ax, box: Box) -> None:
         for column, color in enumerate(blue_cells(columns)):
             ax.add_patch(Rectangle((left + column * cell, y - cell / 2), cell * 0.86, cell * 0.86,
                                    facecolor=color, edgecolor="none"))
-    draw_card_text(ax, box, "Population", "50–200 genomes, each a flat\nvector of weights and biases")
+    draw_card_text(ax, box, "Population",
+                   f"{SETTINGS['population']} genomes, each a flat\nvector of weights and biases")
 
 
 def network_layout(box: Box):
@@ -189,8 +211,8 @@ def draw_network(ax, box: Box) -> None:
     draw_connector(ax, first_block, (hidden[0][0] - 0.5, hidden[0][1] + 0.45), BLUE)
     draw_connector(ax, output_block, (output[0] + 0.35, output[1] + 0.7), ORANGE)
     draw_card_text(ax, box, "Genome → network",
-                   "one gene block per neuron: incoming weights + bias\n"
-                   "swingup inputs, 8–24 tanh hidden units (drawn: 6)\n"
+                   "genes grouped by neuron: incoming weights + bias\n"
+                   f"swingup inputs, {SETTINGS['hidden']} tanh hidden units (drawn: 6)\n"
                    r"linear output $y$, force $F$ = 10 N · tanh($y$)")
 
 
@@ -264,7 +286,8 @@ def draw_fitness(ax, box: Box) -> None:
                                edgecolor="none"))
     ax.text(left + step, base + heights[0] + 0.8, "elites", ha="center", va="bottom", fontsize=SMALL_SIZE,
             color=SECONDARY_INK)
-    draw_card_text(ax, box, "Fitness", "mean return over 3–5 training\nepisodes, new every generation")
+    draw_card_text(ax, box, "Fitness",
+                   f"mean return over {SETTINGS['episodes']} training\nepisodes, new every generation")
 
 
 def draw_tournament(ax, box: Box) -> None:
@@ -276,7 +299,8 @@ def draw_tournament(ax, box: Box) -> None:
     draw_arrow(ax, (left + 7.0, base + 2.6), (left + 10.4, base + 2.6))
     draw_strip(ax, left + 11.2, base + 2.6, blue_cells(6), cell=0.9)
     ax.text(left + 13.8, base + 4.0, "parent", ha="center", va="bottom", fontsize=SMALL_SIZE, color=SECONDARY_INK)
-    draw_card_text(ax, box, "Tournament selection", "3 genomes drawn at random;\nthe fittest becomes a parent")
+    draw_card_text(ax, box, "Tournament selection",
+                   f"{SETTINGS['tournament']} genomes drawn at random;\nthe fittest becomes a parent")
 
 
 def draw_crossover(ax, box: Box, parents: list[list[str]], child: list[str]) -> None:
@@ -287,7 +311,8 @@ def draw_crossover(ax, box: Box, parents: list[list[str]], child: list[str]) -> 
         ax.text(strip_left - 1.2, y, label, ha="right", va="center", fontsize=SMALL_SIZE, color=SECONDARY_INK)
         draw_strip(ax, strip_left, y, colors, cell=GENE_CELL, block_size=3, block_gap=BLOCK_GAP)
     draw_card_text(ax, box, "Neuron-level crossover",
-                   "with probability 0.7, each neuron's whole block\ncomes from one parent or the other")
+                   f"with probability {SETTINGS['crossover_rate']}, each neuron's whole block\n"
+                   "comes from one parent or the other")
 
 
 def draw_mutation(ax, box: Box, child: list[str], mutant: list[str]) -> None:
@@ -300,7 +325,8 @@ def draw_mutation(ax, box: Box, child: list[str], mutant: list[str]) -> None:
     ax.text(box.cx + 2.6 + width / 2, y - 1.5, "mutated genes", ha="center", va="top", fontsize=SMALL_SIZE,
             color=SECONDARY_INK)
     ax.text(left + width / 2, y - 1.5, "child", ha="center", va="top", fontsize=SMALL_SIZE, color=SECONDARY_INK)
-    draw_card_text(ax, box, "Gaussian mutation", "each gene, with probability 0.1,\ngets noise drawn from N(0, 0.2²)")
+    draw_card_text(ax, box, "Gaussian mutation", f"each gene, with probability {SETTINGS['mutation_rate']},\n"
+                   f"gets noise drawn from N(0, σ²), σ = {SETTINGS['mutation_sigma']}")
 
 
 def draw_next_generation(ax, box: Box, children: list[list[str]]) -> None:
@@ -345,15 +371,16 @@ def draw_bottom_row_links(ax, top: list[Box], bottom: list[Box]) -> None:
     elite_start, elite_end = fitness.x + 5.0, population.right - 5.0
     draw_dashed_route(ax, [(elite_start, fitness.y - 0.6), (elite_start, lane), (elite_end, lane),
                            (elite_end, bottom[0].top + 0.6)])
-    ax.text((elite_start + elite_end) / 2, lane + 0.5, "the 2 best genomes are copied unchanged (elitism)",
+    ax.text((elite_start + elite_end) / 2, lane + 0.5,
+            f"the {SETTINGS['elites']} best genomes are copied unchanged (elitism)",
             ha="center", va="bottom", fontsize=SMALL_SIZE, color=SECONDARY_INK,
             bbox={"facecolor": WHITE, "edgecolor": "none", "pad": 1.5})
 
 
 def draw_protocol(ax, boxes: list[Box]) -> None:
     texts = (
-        ("3–5 training episodes per generation", "→ fitness, new seeds every time"),
-        ("100 validation episodes", "→ early stopping and the returned network"),
+        (f"{SETTINGS['episodes']} training episodes per generation", "→ fitness, new seeds every time"),
+        (f"{SETTINGS['validation_episodes']} validation episodes", "→ the returned network and all settings"),
         ("100 test episodes", "→ the reported score, never used to train"),
         ("same test episodes re-scored", "in MuJoCo (balance: also Gymnasium)"),
     )

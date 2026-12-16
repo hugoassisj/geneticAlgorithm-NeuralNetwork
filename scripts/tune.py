@@ -46,6 +46,14 @@ def sampled_config(task: str, budget: int, rng: np.random.Generator) -> TrainCon
                        generations=budget // (population * episodes), episodes=episodes)
 
 
+def transferred_config(task: str, budget: int, source: str) -> TrainConfig:
+    report = json.loads((OUTPUT / f"{source}.json").read_text())
+    chosen = report["configs"][report["selected"]]
+    ga = GAConfig(**chosen["ga"])
+    return TrainConfig(task=TASKS[task], hidden=tuple(chosen["hidden"]), ga=ga,
+                       generations=budget // (ga.population_size * chosen["episodes"]), episodes=chosen["episodes"])
+
+
 def validation_score(job: tuple[int, TrainConfig]) -> dict:
     index, config = job
     result = train(config, log=None)
@@ -72,11 +80,13 @@ def mean_scores(runs: list[dict]) -> dict[int, float]:
     return {index: float(np.mean(scores)) for index, scores in by_config.items()}
 
 
-def tune(task: str, candidates: int, screening_seeds: list[int], confirmation_seeds: list[int], finalists: int,
-         workers: int | None) -> dict:
+def tune(task: str, candidates: int, transfer_from: list[str], screening_seeds: list[int],
+         confirmation_seeds: list[int], finalists: int, workers: int | None) -> dict:
     baseline = recipe_config(task)
     rng = np.random.default_rng(list(TASKS).index(task))
-    configs = [baseline] + [sampled_config(task, baseline.episode_budget, rng) for _ in range(candidates)]
+    configs = [baseline]
+    configs += [transferred_config(task, baseline.episode_budget, source) for source in transfer_from]
+    configs += [sampled_config(task, baseline.episode_budget, rng) for _ in range(candidates)]
     print(f"{task}: budget {baseline.episode_budget:,} training episodes per run, {len(configs)} configurations",
           flush=True)
     screening = evaluate(configs, list(range(len(configs))), screening_seeds, workers)
@@ -94,6 +104,7 @@ def tune(task: str, candidates: int, screening_seeds: list[int], confirmation_se
         "environment": environment(),
         "episode_budget": baseline.episode_budget,
         "space": SPACE,
+        "transferred_from": transfer_from,
         "screening_seeds": screening_seeds,
         "confirmation_seeds": confirmation_seeds,
         "configs": [config_as_dict(config) for config in configs],
@@ -110,6 +121,8 @@ def main() -> None:
                                                  "episodes only.")
     parser.add_argument("tasks", nargs="+", choices=sorted(RECIPES))
     parser.add_argument("--candidates", type=int, default=16, help="random configurations besides the recipe")
+    parser.add_argument("--transfer-from", nargs="*", default=[], choices=sorted(RECIPES),
+                        help="also try the configuration selected for these tasks, at this task's budget")
     parser.add_argument("--first-seed", type=int, default=1000)
     parser.add_argument("--screening-runs", type=int, default=3)
     parser.add_argument("--confirmation-runs", type=int, default=7)
@@ -118,8 +131,8 @@ def main() -> None:
     args = parser.parse_args()
     seeds = list(range(args.first_seed, args.first_seed + args.screening_runs + args.confirmation_runs))
     for task in args.tasks:
-        report = tune(task, args.candidates, seeds[:args.screening_runs], seeds[args.screening_runs:],
-                      args.finalists, args.workers)
+        report = tune(task, args.candidates, args.transfer_from, seeds[:args.screening_runs],
+                      seeds[args.screening_runs:], args.finalists, args.workers)
         OUTPUT.mkdir(parents=True, exist_ok=True)
         (OUTPUT / f"{task}.json").write_text(json.dumps(report, indent=1))
         print(f"wrote {(OUTPUT / f'{task}.json').relative_to(ROOT)}\n")
