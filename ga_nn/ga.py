@@ -1,0 +1,175 @@
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import numpy as np
+
+GenomeFactory = Callable[[np.random.Generator], np.ndarray]
+FitnessFunction = Callable[[np.ndarray, int], np.ndarray]
+
+
+@dataclass(frozen=True)
+class GAConfig:
+    population_size: int = 50
+    elite_count: int = 2
+    tournament_size: int = 3
+    crossover_rate: float = 0.7
+    mutation_rate: float = 0.1
+    mutation_sigma: float = 0.2
+    crossover: str = "gene"
+
+    def __post_init__(self) -> None:
+        if self.population_size < 2:
+            raise ValueError("population_size must be at least 2")
+        if not 0 <= self.elite_count < self.population_size:
+            raise ValueError("elite_count must be in [0, population_size)")
+        if not 1 <= self.tournament_size <= self.population_size:
+            raise ValueError("tournament_size must be in [1, population_size]")
+        if not 0.0 <= self.crossover_rate <= 1.0:
+            raise ValueError("crossover_rate must be in [0, 1]")
+        if not 0.0 <= self.mutation_rate <= 1.0:
+            raise ValueError("mutation_rate must be in [0, 1]")
+        if self.mutation_sigma < 0:
+            raise ValueError("mutation_sigma must be non-negative")
+        if self.crossover not in ("gene", "group"):
+            raise ValueError("crossover must be 'gene' or 'group'")
+
+
+@dataclass(frozen=True)
+class GenerationStats:
+    generation: int
+    best: float
+    mean: float
+    worst: float
+    seconds: float
+
+
+@dataclass(frozen=True)
+class GAResult:
+    history: list[GenerationStats]
+    final_population: np.ndarray
+    final_fitness: np.ndarray
+
+    @property
+    def best_genome(self) -> np.ndarray:
+        return self.final_population[0]
+
+    @property
+    def best_fitness(self) -> float:
+        return float(self.final_fitness[0])
+
+
+def rank_order(fitness: np.ndarray) -> np.ndarray:
+    return np.argsort(-np.asarray(fitness), kind="stable")
+
+
+def tournament_select(fitness: np.ndarray, size: int, rng: np.random.Generator) -> int:
+    contenders = rng.choice(len(fitness), size=size, replace=False)
+    return int(contenders[np.argmax(fitness[contenders])])
+
+
+def uniform_crossover(
+    a: np.ndarray, b: np.ndarray, rng: np.random.Generator, groups: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    coin_flips = rng.random(a.shape) if groups is None else rng.random(int(groups.max()) + 1)[groups]
+    take_from_a = coin_flips < 0.5
+    return np.where(take_from_a, a, b), np.where(take_from_a, b, a)
+
+
+def gaussian_mutation(genome: np.ndarray, rate: float, sigma: float, rng: np.random.Generator) -> np.ndarray:
+    mutated = rng.random(genome.shape) < rate
+    return genome + mutated * rng.normal(0.0, sigma, size=genome.shape)
+
+
+def next_generation(
+    population: np.ndarray,
+    fitness: np.ndarray,
+    config: GAConfig,
+    rng: np.random.Generator,
+    gene_groups: np.ndarray | None = None,
+) -> np.ndarray:
+    groups = gene_groups if config.crossover == "group" else None
+    size = len(population)
+    offspring = [population[i].copy() for i in rank_order(fitness)[:config.elite_count]]
+    while len(offspring) < size:
+        mother = population[tournament_select(fitness, config.tournament_size, rng)]
+        father = population[tournament_select(fitness, config.tournament_size, rng)]
+        if rng.random() < config.crossover_rate:
+            children = uniform_crossover(mother, father, rng, groups)
+        else:
+            children = (mother.copy(), father.copy())
+        for child in children[:size - len(offspring)]:
+            offspring.append(gaussian_mutation(child, config.mutation_rate, config.mutation_sigma, rng))
+    return np.stack(offspring)
+
+
+class GeneticAlgorithm:
+    def __init__(
+        self,
+        config: GAConfig,
+        new_genome: GenomeFactory,
+        rng: np.random.Generator | None = None,
+        gene_groups: np.ndarray | None = None,
+    ):
+        self.config = config
+        self.new_genome = new_genome
+        self.rng = rng if rng is not None else np.random.default_rng()
+        self.population = self.random_genomes(config.population_size)
+        self.gene_groups = self._checked_groups(gene_groups)
+
+    def _checked_groups(self, gene_groups: np.ndarray | None) -> np.ndarray | None:
+        if gene_groups is None:
+            if self.config.crossover == "group":
+                raise ValueError("crossover='group' needs gene_groups")
+            return None
+        gene_groups = np.asarray(gene_groups, dtype=np.int64)
+        if gene_groups.shape != self.population.shape[1:] or gene_groups.min() < 0:
+            raise ValueError("gene_groups needs one non-negative id per gene")
+        return gene_groups
+
+    def random_genomes(self, count: int) -> np.ndarray:
+        return np.stack([self.new_genome(self.rng) for _ in range(count)])
+
+    def breed(self, fitness: np.ndarray) -> np.ndarray:
+        return next_generation(self.population, fitness, self.config, self.rng, self.gene_groups)
+
+    def run(
+        self,
+        fitness_of: FitnessFunction,
+        generations: int,
+        should_stop: Callable[[GenerationStats, np.ndarray], bool] | None = None,
+    ) -> GAResult:
+        if generations < 1:
+            raise ValueError("generations must be at least 1")
+        history = []
+        for generation in range(generations):
+            started = time.perf_counter()
+            fitness = self._evaluate(fitness_of, generation)
+            order = rank_order(fitness)
+            stats = GenerationStats(
+                generation=generation,
+                best=float(fitness[order[0]]),
+                mean=float(fitness.mean()),
+                worst=float(fitness[order[-1]]),
+                seconds=time.perf_counter() - started,
+            )
+            history.append(stats)
+            stop = should_stop is not None and should_stop(stats, self.population[order[0]].copy())
+            if stop or generation == generations - 1:
+                return GAResult(history, self.population[order].copy(), fitness[order].copy())
+            self.population = self.breed(fitness)
+        raise AssertionError("unreachable")
+
+    def _evaluate(self, fitness_of: FitnessFunction, generation: int) -> np.ndarray:
+        fitness = np.asarray(fitness_of(self.population, generation), dtype=np.float64)
+        if fitness.shape != (len(self.population),):
+            raise ValueError("the fitness function must return one value per individual")
+        if not np.all(np.isfinite(fitness)):
+            raise ValueError("the fitness function returned a non-finite value")
+        return fitness
+
+
+class RandomSearch(GeneticAlgorithm):
+    def breed(self, fitness: np.ndarray) -> np.ndarray:
+        elites = self.population[rank_order(fitness)[:self.config.elite_count]]
+        return np.concatenate([elites, self.random_genomes(self.config.population_size - len(elites))])
