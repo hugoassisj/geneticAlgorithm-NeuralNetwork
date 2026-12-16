@@ -56,11 +56,11 @@ def test_gymnasium_explicit_euler_pumps_energy_into_a_free_swing():
 
 
 def test_rk4_agrees_with_mujoco_under_random_forcing():
-    mujoco_check = pytest.importorskip("ga_nn.mujoco_check")
+    mujoco_replay = pytest.importorskip("ga_nn.mujoco_replay")
     pytest.importorskip("mujoco")
     rng = np.random.default_rng(0)
     for start in [(0.0, 0.0, np.pi - 0.3, 0.0), (0.5, -1.0, 0.2, 3.0)]:
-        sim = mujoco_check.MuJoCoCartPole()
+        sim = mujoco_replay.MuJoCoCartPole()
         sim.reset(start)
         ours = start
         for force in rng.uniform(-10, 10, size=TEN_SECONDS):
@@ -70,10 +70,10 @@ def test_rk4_agrees_with_mujoco_under_random_forcing():
 
 
 def test_mujoco_model_follows_randomised_physics():
-    mujoco_check = pytest.importorskip("ga_nn.mujoco_check")
+    mujoco_replay = pytest.importorskip("ga_nn.mujoco_replay")
     pytest.importorskip("mujoco")
     params = Physics(cart_mass=0.9, pole_mass=0.13, pole_half_length=0.7)
-    sim = mujoco_check.MuJoCoCartPole(0.9, 0.13, 0.7)
+    sim = mujoco_replay.MuJoCoCartPole(0.9, 0.13, 0.7)
     start = (0.0, 0.0, 1.0, 0.0)
     sim.reset(start)
     ours = start

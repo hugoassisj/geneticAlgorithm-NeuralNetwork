@@ -66,10 +66,10 @@ def test_recorded_trajectory_ends_on_the_terminating_step():
 
 
 def test_mujoco_scores_close_to_our_simulator():
-    mujoco_check = pytest.importorskip("ga_nn.mujoco_check")
+    mujoco_replay = pytest.importorskip("ga_nn.mujoco_replay")
     pytest.importorskip("mujoco")
     task, net = TASKS["setpoint"].with_options(max_steps=300), MLP([5, 1])
     crude_linear_tracker = np.array([-0.3, -1.0, -0.5, 4.0, 1.0, 0.0])
     ours = Evaluator(task, net).returns(crude_linear_tracker, range(5))[0]
-    theirs = mujoco_check.mujoco_returns(task, net, crude_linear_tracker, range(5))
+    theirs = mujoco_replay.mujoco_returns(task, net, crude_linear_tracker, range(5))
     np.testing.assert_allclose(ours, theirs, rtol=1e-3)
