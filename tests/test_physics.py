@@ -26,15 +26,8 @@ TEN_SECONDS = 500
 THIRTY_SECONDS = 1500
 
 
-def energy(state, p=POLE):
-    """Total mechanical energy of the cart-pole (pole as a uniform rod of length 2l)."""
-    _, x_dot, theta, theta_dot = state
-    m, M, l = p.pole_mass, p.cart_mass, p.pole_half_length
-    pole_vx = x_dot + l * theta_dot * np.cos(theta)
-    pole_vy = -l * theta_dot * np.sin(theta)
-    inertia = m * (2 * l) ** 2 / 12
-    kinetic = 0.5 * M * x_dot**2 + 0.5 * m * (pole_vx**2 + pole_vy**2) + 0.5 * inertia * theta_dot**2
-    return kinetic + m * p.gravity * l * np.cos(theta)
+def energy(state):
+    return physics.mechanical_energy(state, POLE)
 
 
 @pytest.mark.parametrize("integrator, max_drift", [("rk4", 1e-5), ("semi-implicit", 1e-2)])
@@ -69,7 +62,7 @@ def test_rk4_agrees_with_mujoco_under_random_forcing():
         np.testing.assert_allclose(ours, theirs, atol=1e-4)
 
 
-def test_mujoco_model_follows_randomised_physics():
+def test_mujoco_model_follows_randomized_physics():
     mujoco_replay = pytest.importorskip("ga_nn.mujoco_replay")
     pytest.importorskip("mujoco")
     params = Physics(cart_mass=0.9, pole_mass=0.13, pole_half_length=0.7)
@@ -83,7 +76,7 @@ def test_mujoco_model_follows_randomised_physics():
     np.testing.assert_allclose(ours, theirs, atol=1e-5)
 
 
-def test_vectorised_step_matches_scalar_steps():
+def test_vectorized_step_matches_scalar_steps():
     rng = np.random.default_rng(0)
     states = rng.normal(size=(4, 7))
     forces = rng.normal(size=7) * 10

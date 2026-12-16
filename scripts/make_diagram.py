@@ -251,7 +251,7 @@ def draw_simulation(ax, box: Box) -> None:
     draw_cart_pole(ax, box)
     draw_card_text(ax, box, "Simulation",
                    "frictionless cart-pole at 50 Hz (Δt = 0.02 s)\nRK4 (balance: Euler and ±10 N, as CartPole-v1)\n"
-                   "all genomes × episodes in one vectorised step")
+                   "all genomes × episodes in one vectorized step")
 
 
 def draw_fitness(ax, box: Box) -> None:

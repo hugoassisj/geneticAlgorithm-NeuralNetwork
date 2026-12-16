@@ -7,7 +7,7 @@ import pytest
 from ga_nn import physics, reference, tasks
 from ga_nn.network import MLP
 from ga_nn.physics import Physics
-from ga_nn.simulate import Evaluator
+from ga_nn.simulate import Evaluator, record_policy
 from ga_nn.tasks import TASKS, evaluation_seeds
 
 
@@ -30,7 +30,7 @@ def rk4_step_map(point: np.ndarray) -> np.ndarray:
     return np.array(physics.step(tuple(point[:4]), point[4], Physics(), "rk4"))
 
 
-def test_linearisation_matches_the_equations_of_motion():
+def test_linearization_matches_the_equations_of_motion():
     a, b = reference.linearize_upright()
     jacobian = finite_difference_jacobian(continuous_dynamics, np.zeros(5))
     np.testing.assert_allclose(a, jacobian[:, :4], atol=1e-8)
@@ -81,7 +81,7 @@ def test_lqr_gain_pushes_towards_the_leaning_pole():
     assert gain[2] < 0 and gain[3] < 0
 
 
-def test_closed_loop_is_stable_for_the_nominal_and_every_randomised_corner_plant():
+def test_closed_loop_is_stable_for_the_nominal_and_every_randomized_corner_plant():
     design = reference.design_lqr()
     assert design.spectral_radius < 1
     nominal = Physics()
@@ -124,26 +124,26 @@ def test_lqr_balances_cartpole_v1_for_full_episodes():
 
 def test_lqr_brings_the_cart_to_each_set_point():
     task = TASKS["setpoint"]
-    trajectory = reference.reference_trajectory(task, reference.reference_controller(task), seed=7)
+    trajectory = record_policy(task, reference.reference_controller(task), seed=7)
     assert len(trajectory) == task.max_steps
     segment_ends = np.arange(task.setpoint_interval - 1, task.max_steps, task.setpoint_interval)
     assert np.all(np.abs(trajectory.x[segment_ends] - trajectory.target[segment_ends]) < 0.1)
 
 
 def test_energy_pumping_never_removes_energy_below_the_upright_level():
-    swing_up = reference.EnergySwingUp(centring_frequency=0.0)
+    swing_up = reference.EnergySwingUp(reference.ReferenceSettings(centering_frequency=0.0))
     rng = np.random.default_rng(1)
     theta, theta_dot = rng.uniform(-math.pi, math.pi, 1000), rng.uniform(-3.0, 3.0, 1000)
     zeros = np.zeros(1000)
     measured = reference.Measurement(x=zeros, error=zeros, x_dot=zeros, theta=theta, theta_dot=theta_dot)
     energy_rate = -swing_up.cart_acceleration(measured) * theta_dot * np.cos(theta)
-    below = swing_up.normalised_energy(theta, theta_dot) < 0
+    below = swing_up.normalized_energy(theta, theta_dot) < 0
     assert np.all(energy_rate[below] >= 0)
 
 
 def test_energy_swing_up_then_lqr_holds_the_pole_upright_on_the_nominal_model():
     task = TASKS["swingup"]
-    trajectory = reference.reference_trajectory(task, reference.reference_controller(task), seed=3)
+    trajectory = record_policy(task, reference.reference_controller(task), seed=3)
     assert len(trajectory) == task.max_steps
     last_two_seconds = slice(-100, None)
     assert np.all(np.cos(trajectory.theta[last_two_seconds]) > math.cos(math.radians(2)))
@@ -185,8 +185,8 @@ def test_lqr_scores_like_the_equivalent_linear_network_on_balance():
 
 def test_tuning_keeps_the_best_validation_candidate_and_the_first_on_ties():
     task = TASKS["setpoint"].with_options(max_steps=300)
-    grid = {"position_limit": (2.4, 2.4, 0.5)}
-    result = reference.tune_on_validation(task, episodes=5, grid=grid)
+    grid = {"position_scale": (2.4, 2.4, 0.5)}
+    result = reference.tune_on_validation(task, validation_episodes=5, grid=grid)
     seeds = evaluation_seeds("validation", 5)
     scores = [reference.reference_returns(task, reference.reference_controller(task, settings), seeds).mean()
               for settings in reference.grid_settings(grid)]

@@ -83,16 +83,6 @@ def caption(fig, text: str, y: float) -> None:
     fig.text(0.0, y, textwrap.fill(text, characters_per_line), color=SECONDARY_INK, fontsize=8.5, va="top")
 
 
-def mechanical_energy(state, body: Physics = NOMINAL) -> float:
-    _, x_dot, theta, theta_dot = state
-    m, M, l = body.pole_mass, body.cart_mass, body.pole_half_length
-    pole_vx = x_dot + l * theta_dot * np.cos(theta)
-    pole_vy = -l * theta_dot * np.sin(theta)
-    rod_inertia = m * (2 * l) ** 2 / 12
-    kinetic = 0.5 * M * x_dot**2 + 0.5 * m * (pole_vx**2 + pole_vy**2) + 0.5 * rod_inertia * theta_dot**2
-    return kinetic + m * body.gravity * l * np.cos(theta)
-
-
 def angle_errors_against_mujoco(integrator: str, start, forces) -> np.ndarray:
     reference = MuJoCoCartPole()
     reference.reset(start)
@@ -105,17 +95,17 @@ def angle_errors_against_mujoco(integrator: str, start, forces) -> np.ndarray:
 
 def energy_drift(integrator: str, start, steps: int) -> np.ndarray:
     scale = physics.POLE_MASS * physics.GRAVITY * physics.POLE_HALF_LENGTH
-    initial = mechanical_energy(start)
+    initial = physics.mechanical_energy(start, NOMINAL)
     state, drift = start, []
     for _ in range(steps):
         state = physics.step(state, 0.0, Physics(), integrator)
-        drift.append(abs(mechanical_energy(state) - initial) / scale)
+        drift.append(abs(physics.mechanical_energy(state, NOMINAL) - initial) / scale)
     return np.array(drift)
 
 
 def figure_physics() -> None:
     integrators = {"rk4": "RK4", "semi-implicit": "semi-implicit Euler", "euler": "explicit Euler"}
-    colours = dict(zip(integrators, SERIES, strict=True))
+    colors = dict(zip(integrators, SERIES, strict=True))
     start = (0.0, 0.0, np.pi - 0.3, 0.0)
     forces = np.random.default_rng(0).uniform(-physics.FORCE_MAG, physics.FORCE_MAG, size=500)
     free_swing_steps = 1500
@@ -131,7 +121,7 @@ def figure_physics() -> None:
         time = np.arange(1, steps + 1) * physics.TAU
         for name, label in integrators.items():
             values = np.maximum(curves[name], 1e-12)
-            ax.plot(time, values, color=colours[name], linewidth=2)
+            ax.plot(time, values, color=colors[name], linewidth=2)
             ax.annotate(label, (time[-1], values[-1]), xytext=(6, 0), textcoords="offset points",
                         color=INK, va="center", fontsize=9)
         ax.set(yscale="log", xlim=(0, time[-1]), ylim=ylim, xlabel="time (s)", ylabel=ylabel)
@@ -175,12 +165,12 @@ def figure_fitness(results: dict) -> None:
     for ax, task in panels:
         length = max(len(run["best_history"]) for run in results[task]["runs"])
         generations = np.arange(length)
-        for variant, (colour, label) in VARIANTS.items():
+        for variant, (color, label) in VARIANTS.items():
             histories = [run["best_history"] for run in runs_of(results, task, variant)]
             if histories:
                 q1, median, q3 = np.percentile(padded_to(length, histories), [25, 50, 75], axis=0)
-                ax.fill_between(generations, q1, q3, color=colour, alpha=0.15, linewidth=0)
-                ax.plot(generations, median, color=colour, linewidth=2, label=label)
+                ax.fill_between(generations, q1, q3, color=color, alpha=0.15, linewidth=0)
+                ax.plot(generations, median, color=color, linewidth=2, label=label)
         draw_solved_line(ax, task)
         ax.set_xlim(0, max(1, length - 1))
         ax.set_xlabel("generation")
@@ -225,7 +215,7 @@ def figure_runtime(results: dict) -> None:
     fig, axes = plt.subplots(1, len(tasks), figsize=(3.6 * len(tasks), 3.3), squeeze=False)
     for ax, task in zip(axes[0], tasks, strict=True):
         budget = max(run["episodes_simulated"] for run in results[task]["runs"])
-        for variant, (colour, label) in VARIANTS.items():
+        for variant, (color, label) in VARIANTS.items():
             runs = runs_of(results, task, variant)
             if not runs:
                 continue
@@ -233,7 +223,7 @@ def figure_runtime(results: dict) -> None:
             fractions = np.arange(1, len(reached) + 1) / len(runs)
             ax.step(np.concatenate([[0], reached, [budget]]),
                     np.concatenate([[0], fractions, [fractions[-1] if len(fractions) else 0]]),
-                    where="post", color=colour, linewidth=2, label=label)
+                    where="post", color=color, linewidth=2, label=label)
         ax.set(xlim=(0, budget), ylim=(0, 1.02), xlabel="episodes simulated")
         ax.set_title(task, loc="left")
         ax.xaxis.set_major_formatter(lambda value, _: f"{value / 1e3:.0f}k")
@@ -263,7 +253,7 @@ def figure_robustness() -> None:
     fig, axes = plt.subplots(2, 2, figsize=(11, 7.4), squeeze=False)
     offsets = np.linspace(-0.28, 0.28, len(ROBUSTNESS_SERIES))
     for ax, task in zip(axes.flat, tasks, strict=False):
-        for offset, (key, (label, colour, marker, filled)) in zip(offsets, ROBUSTNESS_SERIES.items(), strict=True):
+        for offset, (key, (label, color, marker, filled)) in zip(offsets, ROBUSTNESS_SERIES.items(), strict=True):
             if key not in report["tasks"][task]:
                 continue
             scores = report["tasks"][task][key]["scores"]
@@ -271,9 +261,9 @@ def figure_robustness() -> None:
                 values = np.array(scores[condition])
                 low, middle, high = np.percentile(values, [25, 50, 75])
                 if len(values) > 1:
-                    ax.plot([position + offset] * 2, [low, high], color=colour, linewidth=1.6, zorder=2)
+                    ax.plot([position + offset] * 2, [low, high], color=color, linewidth=1.6, zorder=2)
                 ax.plot(position + offset, middle, marker=marker, markersize=7 if marker == "o" else 6,
-                        color=colour, markerfacecolor=colour if filled else "white", markeredgewidth=1.4,
+                        color=color, markerfacecolor=color if filled else "white", markeredgewidth=1.4,
                         linestyle="none", zorder=3, label=label if position == 0 else None)
         draw_solved_line(ax, task)
         ax.set_xticks(range(len(conditions)), conditions)
@@ -305,8 +295,8 @@ def draw_sweep(ax, values: list, names: list[str], xlabel: str, default) -> None
     jitter = np.random.default_rng(1)
     for position, (value, name) in enumerate(zip(values, names, strict=True)):
         scores = np.array(sensitivity_runs(name))
-        colour = SERIES[0] if value == default else BASELINE
-        ax.scatter(position + jitter.uniform(-0.15, 0.15, len(scores)), scores, s=30, color=colour,
+        color = SERIES[0] if value == default else BASELINE
+        ax.scatter(position + jitter.uniform(-0.15, 0.15, len(scores)), scores, s=30, color=color,
                    edgecolor="white", linewidth=1, zorder=3)
         ax.plot([position - 0.28, position + 0.28], [np.median(scores)] * 2, color=INK, linewidth=2, zorder=4)
     ax.axhline(TASKS["setpoint"].solved_score, color=SECONDARY_INK, linestyle=(0, (4, 3)), linewidth=1)
@@ -354,11 +344,11 @@ def draw_strobe(ax, trajectory, until: int, every: int = 3) -> None:
     frames = range(0, until, every)
     for k, i in enumerate(frames):
         strength = 0.12 + 0.88 * (k / max(1, len(frames) - 1)) ** 1.5
-        colour = 1 - strength * (1 - base)
+        color = 1 - strength * (1 - base)
         x, theta = trajectory.x[i], trajectory.theta[i]
-        ax.plot([x, x + length * np.sin(theta)], [0, length * np.cos(theta)], color=colour, linewidth=2.2,
+        ax.plot([x, x + length * np.sin(theta)], [0, length * np.cos(theta)], color=color, linewidth=2.2,
                 solid_capstyle="round", zorder=2 + k)
-        ax.add_patch(Rectangle((x - 0.2, -0.08), 0.4, 0.16, facecolor=colour, edgecolor="none", zorder=1 + k))
+        ax.add_patch(Rectangle((x - 0.2, -0.08), 0.4, 0.16, facecolor=color, edgecolor="none", zorder=1 + k))
     ax.axhline(0, color=GRID, linewidth=1.5, zorder=0)
     ax.set_aspect("equal")
     ax.set_ylim(-1.15, 1.15)
@@ -424,7 +414,7 @@ def figure_strobes() -> None:
     controller = load_controller(MODELS / "swingup.npz")
     trajectory = Evaluator(controller.task, controller.network).trajectory(controller.genome, FIRST_TEST_SEED)
     caught = int(np.argmax(np.cos(trajectory.theta) > 0.99)) + 25
-    centre = trajectory.x[:caught].mean()
+    center = trajectory.x[:caught].mean()
 
     fig, ax = plt.subplots(figsize=(10, 3.6))
     draw_strobe(ax, trajectory, caught)
@@ -436,7 +426,7 @@ def figure_strobes() -> None:
     fig = plt.figure(figsize=(12.8, 6.4), dpi=100)
     ax = fig.add_axes((0.05, 0.05, 0.9, 0.55))
     draw_strobe(ax, trajectory, caught)
-    ax.set_xlim(centre - 3.2, centre + 3.2)
+    ax.set_xlim(center - 3.2, center + 3.2)
     fig.text(0.06, 0.86, "Genetic Algorithm × Neural Network", fontsize=34, color=INK, weight="bold")
     fig.text(0.06, 0.77, "Neuroevolution of cart-pole controllers: balance, set-point tracking and swing-up,",
              fontsize=17, color=SECONDARY_INK)

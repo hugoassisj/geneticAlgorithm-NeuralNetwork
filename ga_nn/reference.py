@@ -8,10 +8,10 @@ import numpy as np
 
 from . import physics, tasks
 from .physics import Physics
-from .simulate import Policy, Trajectory, record_policy, simulate
+from .simulate import Policy, simulate
 from .tasks import Task, evaluation_seeds
 
-BRYSON_LIMITS = (
+BRYSON_SCALES = (
     physics.TRACK_LIMIT,
     tasks.FEATURE_SCALES["x_dot"],
     tasks.GYMNASIUM_ANGLE_LIMIT,
@@ -89,24 +89,24 @@ def lqr_gain(a: np.ndarray, b: np.ndarray, q: np.ndarray, r: np.ndarray) -> np.n
 
 
 def bryson_weights(
-    state_limits: Iterable[float] = BRYSON_LIMITS, force_limit: float = physics.FORCE_MAG
+    state_scales: Iterable[float] = BRYSON_SCALES, force_limit: float = physics.FORCE_MAG
 ) -> tuple[np.ndarray, np.ndarray]:
-    return np.diag([1.0 / limit**2 for limit in state_limits]), np.array([[1.0 / force_limit**2]])
+    return np.diag([1.0 / scale**2 for scale in state_scales]), np.array([[1.0 / force_limit**2]])
 
 
 @dataclass(frozen=True)
 class ReferenceSettings:
-    position_limit: float = physics.TRACK_LIMIT
-    angle_limit: float = tasks.GYMNASIUM_ANGLE_LIMIT
+    position_scale: float = physics.TRACK_LIMIT
+    angle_scale: float = tasks.GYMNASIUM_ANGLE_LIMIT
     position_error_limit: float = math.inf
     acceleration_limit: float = ACTUATOR_ACCELERATION
     energy_gain: float = 10.0
-    centring_frequency: float = 1.0
+    centering_frequency: float = 1.0
     capture_angle: float = tasks.GYMNASIUM_ANGLE_LIMIT
 
     @property
-    def state_limits(self) -> tuple[float, float, float, float]:
-        return (self.position_limit, BRYSON_LIMITS[1], self.angle_limit, BRYSON_LIMITS[3])
+    def state_scales(self) -> tuple[float, float, float, float]:
+        return (self.position_scale, BRYSON_SCALES[1], self.angle_scale, BRYSON_SCALES[3])
 
 
 A_PRIORI = ReferenceSettings()
@@ -133,7 +133,7 @@ def design_lqr(
     settings: ReferenceSettings = A_PRIORI, plant: Physics = NOMINAL_PLANT, tau: float = physics.TAU
 ) -> LQRDesign:
     a, b = discretize_zero_order_hold(*linearize_upright(plant), tau)
-    q, r = bryson_weights(settings.state_limits)
+    q, r = bryson_weights(settings.state_scales)
     return LQRDesign(a, b, q, r, lqr_gain(a, b, q, r))
 
 
@@ -175,7 +175,7 @@ def network_output_for(task: Task, force: np.ndarray) -> np.ndarray:
 class LQRController:
     task: Task
     design: LQRDesign
-    position_error_limit: float = math.inf
+    position_error_limit: float
 
     def force(self, measured: Measurement) -> np.ndarray:
         limit = self.position_error_limit
@@ -188,23 +188,21 @@ class LQRController:
 
 @dataclass(frozen=True)
 class EnergySwingUp:
-    acceleration_limit: float = ACTUATOR_ACCELERATION
-    energy_gain: float = 10.0
-    centring_frequency: float = 1.0
+    settings: ReferenceSettings = A_PRIORI
     plant: Physics = NOMINAL_PLANT
 
     @property
     def natural_frequency(self) -> float:
         return math.sqrt(0.75 * self.plant.gravity / self.plant.pole_half_length)
 
-    def normalised_energy(self, theta: np.ndarray, theta_dot: np.ndarray) -> np.ndarray:
+    def normalized_energy(self, theta: np.ndarray, theta_dot: np.ndarray) -> np.ndarray:
         return 0.5 * (theta_dot / self.natural_frequency) ** 2 + np.cos(theta) - 1.0
 
     def cart_acceleration(self, measured: Measurement) -> np.ndarray:
-        energy = self.normalised_energy(measured.theta, measured.theta_dot)
+        energy = self.normalized_energy(measured.theta, measured.theta_dot)
         pumping = np.sign(measured.theta_dot * np.cos(measured.theta))
-        swing = np.clip(self.energy_gain * energy * pumping, -1.0, 1.0) * self.acceleration_limit
-        omega = self.centring_frequency
+        swing = np.clip(self.settings.energy_gain * energy * pumping, -1.0, 1.0) * self.settings.acceleration_limit
+        omega = self.settings.centering_frequency
         return swing - omega**2 * measured.x - 2.0 * omega * measured.x_dot
 
     def force(self, measured: Measurement) -> np.ndarray:
@@ -219,7 +217,7 @@ class SwingUpThenLQR:
     task: Task
     swing_up: EnergySwingUp
     balance: LQRController
-    capture_angle: float = tasks.GYMNASIUM_ANGLE_LIMIT
+    capture_angle: float
 
     def __call__(self, observation: np.ndarray) -> np.ndarray:
         measured = decode(self.task, observation)
@@ -232,29 +230,24 @@ def reference_controller(task: Task, settings: ReferenceSettings = A_PRIORI) -> 
     balance = LQRController(task, design_lqr(settings), settings.position_error_limit)
     if task.start == "upright":
         return balance
-    swing_up = EnergySwingUp(settings.acceleration_limit, settings.energy_gain, settings.centring_frequency)
-    return SwingUpThenLQR(task, swing_up, balance, settings.capture_angle)
+    return SwingUpThenLQR(task, EnergySwingUp(settings), balance, settings.capture_angle)
 
 
 def reference_returns(task: Task, controller: Policy, seeds: Iterable[int]) -> np.ndarray:
     return simulate(task, controller, tasks.make_episodes(task, seeds))[0]
 
 
-def reference_trajectory(task: Task, controller: Policy, seed: int) -> Trajectory:
-    return record_policy(task, controller, seed)
-
-
 UPRIGHT_GRID: dict[str, tuple[float, ...]] = {
-    "position_limit": (physics.TRACK_LIMIT, 1.0, 0.5, 0.25),
-    "angle_limit": (tasks.GYMNASIUM_ANGLE_LIMIT, tasks.GYMNASIUM_ANGLE_LIMIT / 2),
+    "position_scale": (physics.TRACK_LIMIT, 1.0, 0.5, 0.25, 0.125, 0.0625),
+    "angle_scale": (tasks.GYMNASIUM_ANGLE_LIMIT, tasks.GYMNASIUM_ANGLE_LIMIT / 2, tasks.GYMNASIUM_ANGLE_LIMIT / 4),
     "position_error_limit": (math.inf, 1.0, 0.5, 0.25),
 }
 SWINGUP_GRID: dict[str, tuple[float, ...]] = {
     **UPRIGHT_GRID,
     "acceleration_limit": (ACTUATOR_ACCELERATION, ACTUATOR_ACCELERATION / 2),
-    "energy_gain": (10.0, 3.0, 100.0),
-    "centring_frequency": (1.0, 0.5, 2.0),
-    "capture_angle": (tasks.GYMNASIUM_ANGLE_LIMIT, math.radians(20), math.radians(30)),
+    "energy_gain": (3.0, 10.0, 30.0, 100.0, 300.0),
+    "centering_frequency": (0.5, 1.0, 2.0),
+    "capture_angle": (tasks.GYMNASIUM_ANGLE_LIMIT, math.radians(20), math.radians(30), math.radians(45)),
 }
 
 
@@ -275,9 +268,9 @@ class TuningResult:
 
 
 def tune_on_validation(
-    task: Task, episodes: int = 100, grid: dict[str, tuple[float, ...]] | None = None
+    task: Task, validation_episodes: int = 100, grid: dict[str, tuple[float, ...]] | None = None
 ) -> TuningResult:
-    seeds = evaluation_seeds("validation", episodes)
+    seeds = evaluation_seeds("validation", validation_episodes)
     candidates = grid_settings(grid or tuning_grid(task))
     best, best_score = candidates[0], -math.inf
     for settings in candidates:
@@ -289,9 +282,9 @@ def tune_on_validation(
 
 VALIDATION_TUNED: dict[str, ReferenceSettings] = {
     "balance": A_PRIORI,
-    "setpoint": ReferenceSettings(position_limit=0.5, position_error_limit=1.0),
-    "swingup": ReferenceSettings(position_limit=0.25, energy_gain=100.0, capture_angle=math.radians(30)),
+    "setpoint": ReferenceSettings(position_scale=0.5, position_error_limit=1.0),
+    "swingup": ReferenceSettings(position_scale=0.25, energy_gain=100.0, capture_angle=math.radians(30)),
     "swingup-setpoint": ReferenceSettings(
-        position_limit=0.25, position_error_limit=1.0, energy_gain=3.0, capture_angle=math.radians(30)
+        position_scale=0.25, position_error_limit=1.0, energy_gain=3.0, capture_angle=math.radians(30)
     ),
 }

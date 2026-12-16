@@ -8,7 +8,7 @@ from ga_nn.tasks import TASKS, make_episodes
 PUSH_TOWARDS_FALL = np.array([0.0, 0.0, 1.0, 1.0, 0.0])
 
 
-def test_vectorised_rollout_matches_one_genome_one_episode_at_a_time():
+def test_vectorized_rollout_matches_one_genome_one_episode_at_a_time():
     task = TASKS["swingup-setpoint"].with_options(max_steps=150, push_probability=0.05, observation_noise=0.05,
                                                   randomize_physics=True)
     net = MLP([task.observation_size, 6, 1])

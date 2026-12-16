@@ -115,6 +115,9 @@ def command_play(args: argparse.Namespace) -> int:
     if args.interactive:
         from .render import InteractiveSession
 
+        if task.randomize_physics or task.observation_noise:
+            raise ValueError("--interactive uses the nominal physics without sensor noise")
+
         InteractiveSession(controller, push_force=task.push_force).show()
         return 0
     if args.gymnasium and not is_cartpole_v1(task):
