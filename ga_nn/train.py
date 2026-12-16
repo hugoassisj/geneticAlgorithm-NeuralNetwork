@@ -44,6 +44,7 @@ RECIPES = {
 VARIANT_RECIPES = {
     "random-search": {
         "setpoint": RECIPES["setpoint"].resized(population_size=100, episodes=2),
+        "swingup": RECIPES["swingup"].resized(population_size=200, episodes=2),
     },
 }
 
