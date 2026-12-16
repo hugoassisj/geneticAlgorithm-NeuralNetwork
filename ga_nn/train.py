@@ -1,7 +1,7 @@
 import math
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -22,6 +22,14 @@ class Recipe:
     episodes: int
     ga: GAConfig
 
+    @property
+    def episode_budget(self) -> int:
+        return self.generations * self.ga.population_size * self.episodes
+
+    def resized(self, population_size: int, episodes: int) -> "Recipe":
+        return replace(self, generations=self.episode_budget // (population_size * episodes), episodes=episodes,
+                       ga=replace(self.ga, population_size=population_size))
+
 
 RECIPES = {
     "balance": Recipe(hidden=(8,), generations=100, episodes=5, ga=GAConfig(population_size=50)),
@@ -30,6 +38,15 @@ RECIPES = {
     "swingup": Recipe(hidden=(16,), generations=1000, episodes=3, ga=GAConfig(population_size=200)),
     "swingup-setpoint": Recipe(hidden=(24,), generations=1000, episodes=4, ga=GAConfig(population_size=200)),
 }
+RANDOM_SEARCH_RECIPES = {
+    "setpoint": RECIPES["setpoint"].resized(population_size=100, episodes=2),
+}
+
+
+def recipe_for(task: str, method: str) -> Recipe:
+    if method == "random-search":
+        return RANDOM_SEARCH_RECIPES.get(task, RECIPES[task])
+    return RECIPES[task]
 
 
 @dataclass(frozen=True)
