@@ -7,6 +7,7 @@ import numpy as np
 from matplotlib.colors import to_hex, to_rgb
 from matplotlib.patches import Arc, Circle, FancyArrowPatch, FancyBboxPatch, Rectangle
 
+from ga_nn.tasks import TASKS
 from ga_nn.train import RECIPES, TrainConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +38,8 @@ def span(values, pattern: str = "{:g}") -> str:
 
 SETTINGS = {
     "population": span([recipe.ga.population_size for recipe in RECIPES.values()]),
-    "hidden": span([recipe.hidden[0] for recipe in RECIPES.values()]),
+    "swingup_inputs": TASKS["swingup"].observation_size,
+    "swingup_hidden": RECIPES["swingup"].hidden[0],
     "episodes": span([recipe.episodes for recipe in RECIPES.values()]),
     "tournament": span([recipe.ga.tournament_size for recipe in RECIPES.values()]),
     "elites": span([recipe.ga.elite_count for recipe in RECIPES.values()]),
@@ -212,7 +214,8 @@ def draw_network(ax, box: Box) -> None:
     draw_connector(ax, output_block, (output[0] + 0.35, output[1] + 0.7), ORANGE)
     draw_card_text(ax, box, "Genome → network",
                    "genes grouped by neuron: incoming weights + bias\n"
-                   f"swingup inputs, {SETTINGS['hidden']} tanh hidden units (drawn: 6)\n"
+                   f"swingup: {SETTINGS['swingup_inputs']} inputs, {SETTINGS['swingup_hidden']} tanh hidden units "
+                   "(drawn: 6)\n"
                    r"linear output $y$, force $F$ = 10 N · tanh($y$)")
 
 
