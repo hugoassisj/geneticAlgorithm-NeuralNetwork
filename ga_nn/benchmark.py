@@ -396,6 +396,36 @@ def report(records: Sequence[RunRecord]) -> str:
     return text
 
 
+def merge_record_files(paths: Sequence[Path], output: Path) -> None:
+    variants: dict[str, dict] = {}
+    runs: list[dict] = []
+    environments: list[dict] = []
+    for path in paths:
+        part = json.loads(Path(path).read_text())
+        for name, config in part["variants"].items():
+            if variants.setdefault(name, config) != config:
+                raise ValueError(f"{path}: variant {name!r} has other settings than in an earlier file")
+        runs += part["runs"]
+        environments += part.get("environments") or [{
+            "variants": sorted({run["variant"] for run in part["runs"]}),
+            "seeds": sorted({run["seed"] for run in part["runs"]}),
+            **part["environment"],
+        }]
+    if len({json.dumps(config["task"], sort_keys=True) for config in variants.values()}) != 1:
+        raise ValueError("the files hold runs of different tasks")
+    keys = [(run["variant"], run["seed"]) for run in runs]
+    if len(set(keys)) != len(keys):
+        raise ValueError("a run appears in more than one file")
+    seeds = {frozenset(run["seed"] for run in runs if run["variant"] == name) for name in variants}
+    if len(seeds) != 1:
+        raise ValueError("every variant needs the same run seeds, so that the comparisons stay paired")
+    order = list(variants)
+    runs.sort(key=lambda run: (order.index(run["variant"]), run["seed"]))
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps({"environments": environments, "variants": variants, "runs": runs}, indent=1))
+
+
 def load_records(path: Path) -> list[RunRecord]:
     runs = json.loads(Path(path).read_text())["runs"]
     return [RunRecord(**{**run, "best_history": tuple(run["best_history"]), "mean_history": tuple(run["mean_history"])})

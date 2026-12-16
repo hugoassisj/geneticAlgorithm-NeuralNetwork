@@ -1,6 +1,9 @@
-import numpy as np
+import json
 
-from ga_nn import cli
+import numpy as np
+import pytest
+
+from ga_nn import benchmark, cli
 from ga_nn.model import load_controller
 from ga_nn.render import InteractiveSession
 from ga_nn.train import RANDOM_SEARCH_RECIPES, RECIPES
@@ -112,3 +115,29 @@ def test_every_method_gets_its_own_recipe_at_the_same_budget():
     assert random_search.ga.population_size == RANDOM_SEARCH_RECIPES["setpoint"].ga.population_size
     assert random_search.episode_budget == ga.episode_budget == RECIPES["setpoint"].episode_budget
     assert cli.train_config(arguments, "ga", "gene", seed=None).ga.population_size == ga.ga.population_size
+
+
+def test_benchmarks_run_on_several_machines_merge_into_one_paired_record(tmp_path, capsys):
+    common = ["benchmark", "--task", "balance", "--generations", "2", "--population", "6", "--episodes", "1",
+              "--validation-episodes", "3", "--test-episodes", "3", "--max-steps", "50", "--workers", "1"]
+    parts = {
+        "ga-0-1": ["--variants", "ga:neuron", "--runs", "2", "--first-seed", "0"],
+        "ga-2": ["--variants", "ga:neuron", "--runs", "1", "--first-seed", "2"],
+        "random": ["--variants", "random-search", "--runs", "3", "--first-seed", "0"],
+    }
+    for name, options in parts.items():
+        assert cli.main([*common, *options, "--output", str(tmp_path / f"{name}.json")]) == 0
+    merged = tmp_path / "merged.json"
+    assert cli.main(["merge", *(str(tmp_path / f"{name}.json") for name in parts), "--output", str(merged)]) == 0
+    record = json.loads(merged.read_text())
+    assert [(run["variant"], run["seed"]) for run in record["runs"]] == [
+        ("ga:neuron", 0), ("ga:neuron", 1), ("ga:neuron", 2),
+        ("random-search", 0), ("random-search", 1), ("random-search", 2)]
+    assert [part["seeds"] for part in record["environments"]] == [[0, 1], [2], [0, 1, 2]]
+    capsys.readouterr()
+    assert cli.main(["summarize", str(merged)]) == 0
+    assert "| ga:neuron vs random-search |" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="more than one file"):
+        benchmark.merge_record_files([tmp_path / "ga-0-1.json", tmp_path / "ga-0-1.json"], tmp_path / "x.json")
+    with pytest.raises(ValueError, match="same run seeds"):
+        benchmark.merge_record_files([tmp_path / "ga-0-1.json", tmp_path / "random.json"], tmp_path / "x.json")
