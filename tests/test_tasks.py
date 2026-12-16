@@ -95,3 +95,21 @@ def test_task_json_round_trip():
 def test_invalid_tasks_are_rejected(kwargs):
     with pytest.raises(ValueError):
         Task(name="bad", **kwargs)
+
+
+def test_start_states_are_gymnasiums_for_the_same_seed():
+    gym = pytest.importorskip("gymnasium")
+    env = gym.make("CartPole-v1").unwrapped
+    for seed in [0, 7, 3_000_000_000]:
+        env.reset(seed=seed)
+        np.testing.assert_array_equal(tasks.initial_state(TASKS["balance"], seed), env.state)
+
+
+def test_only_the_plain_balance_task_is_cartpole_v1():
+    from ga_nn.gymnasium_replay import is_cartpole_v1
+
+    assert is_cartpole_v1(TASKS["balance"])
+    assert is_cartpole_v1(TASKS["balance"].with_options(max_steps=200))
+    assert not is_cartpole_v1(TASKS["balance"].with_options(integrator="rk4"))
+    assert not is_cartpole_v1(TASKS["balance"].with_options(push_probability=0.01))
+    assert not is_cartpole_v1(TASKS["setpoint"])

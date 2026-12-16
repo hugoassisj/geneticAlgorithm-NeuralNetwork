@@ -11,10 +11,10 @@ from .simulate import Trajectory
 CART_WIDTH, CART_HEIGHT, WHEEL_RADIUS = 0.5, 0.22, 0.05
 TRACK_HEIGHT = -CART_HEIGHT / 2 - 2 * WHEEL_RADIUS
 PUSH_VISIBLE_STEPS = 12
-FORCE_ARROW_METRES_PER_NEWTON = 0.05
-PUSH_ARROW_METRES_PER_NEWTON = 0.02
-INK, SECONDARY_INK, TRACK_COLOUR = "#191919", "#666666", "#bdbdbd"
-CART_COLOUR, POLE_COLOUR, FORCE_COLOUR, TARGET_COLOUR, PUSH_COLOUR = INK, "#257de0", "#e76624", SECONDARY_INK, "#ec4647"
+FORCE_ARROW_METERS_PER_NEWTON = 0.05
+PUSH_ARROW_METERS_PER_NEWTON = 0.02
+INK, SECONDARY_INK, TRACK_COLOR = "#191919", "#666666", "#bdbdbd"
+CART_COLOR, POLE_COLOR, FORCE_COLOR, TARGET_COLOR, PUSH_COLOR = INK, "#257de0", "#e76624", SECONDARY_INK, "#ec4647"
 
 
 class CartPoleDrawing:
@@ -33,26 +33,26 @@ class CartPoleDrawing:
         ax.tick_params(axis="x", length=0, labelsize=8, labelcolor=SECONDARY_INK, pad=2)
         for spine in ax.spines.values():
             spine.set_visible(False)
-        ax.plot([-limit, limit], [TRACK_HEIGHT, TRACK_HEIGHT], color=TRACK_COLOUR, linewidth=2, zorder=0,
+        ax.plot([-limit, limit], [TRACK_HEIGHT, TRACK_HEIGHT], color=TRACK_COLOR, linewidth=2, zorder=0,
                 solid_capstyle="butt")
         for edge in (-limit, limit):
-            ax.plot([edge, edge], [TRACK_HEIGHT, TRACK_HEIGHT + 0.18], color=TRACK_COLOUR, linewidth=2, zorder=0)
+            ax.plot([edge, edge], [TRACK_HEIGHT, TRACK_HEIGHT + 0.18], color=TRACK_COLOR, linewidth=2, zorder=0)
 
-        self.target_line, = ax.plot([0.0, 0.0], [TRACK_HEIGHT, self.pole_length], color=TARGET_COLOUR,
+        self.target_line, = ax.plot([0.0, 0.0], [TRACK_HEIGHT, self.pole_length], color=TARGET_COLOR,
                                     linestyle=(0, (4, 3)), linewidth=1.2, visible=show_target, zorder=0)
-        self.target_marker, = ax.plot([0.0], [TRACK_HEIGHT - 0.12], marker="^", markersize=8, color=TARGET_COLOUR,
+        self.target_marker, = ax.plot([0.0], [TRACK_HEIGHT - 0.12], marker="^", markersize=8, color=TARGET_COLOR,
                                       visible=show_target, zorder=1)
         self.target_label = ax.text(0.0, self.pole_length + 0.04, "target", ha="center", va="bottom", fontsize=8,
-                                    color=TARGET_COLOUR, visible=show_target)
+                                    color=TARGET_COLOR, visible=show_target)
         self.cart = FancyBboxPatch((-CART_WIDTH / 2, -CART_HEIGHT / 2), CART_WIDTH, CART_HEIGHT,
-                                   boxstyle="round,pad=0,rounding_size=0.04", facecolor=CART_COLOUR,
+                                   boxstyle="round,pad=0,rounding_size=0.04", facecolor=CART_COLOR,
                                    edgecolor="none", zorder=3)
         ax.add_patch(self.cart)
         self.wheels = [Circle((0.0, TRACK_HEIGHT + WHEEL_RADIUS), WHEEL_RADIUS, facecolor=INK, zorder=2)
                        for _ in range(2)]
         for wheel in self.wheels:
             ax.add_patch(wheel)
-        self.pole, = ax.plot([0, 0], [0, self.pole_length], color=POLE_COLOUR, linewidth=5,
+        self.pole, = ax.plot([0, 0], [0, self.pole_length], color=POLE_COLOR, linewidth=5,
                              solid_capstyle="round", zorder=4)
         self.axle, = ax.plot([0], [0], "o", markerfacecolor="white", markeredgecolor=INK, markersize=5, zorder=5)
         self.arrows = []
@@ -73,16 +73,16 @@ class CartPoleDrawing:
             arrow.remove()
         self.arrows = []
         if force:
-            length = FORCE_ARROW_METRES_PER_NEWTON * force
+            length = FORCE_ARROW_METERS_PER_NEWTON * force
             head = min(0.07, 0.6 * abs(length))
             self.arrows.append(self.ax.arrow(
                 x, TRACK_HEIGHT - 0.3, length, 0.0, width=0.025, head_width=0.09 * head / 0.07 + 0.025,
-                head_length=head, color=FORCE_COLOUR, length_includes_head=True, zorder=2))
+                head_length=head, color=FORCE_COLOR, length_includes_head=True, zorder=2))
         if push:
-            length = PUSH_ARROW_METRES_PER_NEWTON * push
+            length = PUSH_ARROW_METERS_PER_NEWTON * push
             tail = x - np.sign(push) * CART_WIDTH / 2 - length
             self.arrows.append(self.ax.arrow(
-                tail, 0.0, length, 0.0, width=0.05, head_width=0.15, head_length=0.1, color=PUSH_COLOUR,
+                tail, 0.0, length, 0.0, width=0.05, head_width=0.15, head_length=0.1, color=PUSH_COLOR,
                 length_includes_head=True, zorder=6))
         self.caption.set_text(caption)
 

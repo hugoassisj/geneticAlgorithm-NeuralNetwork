@@ -77,3 +77,14 @@ def step(state: State, force, physics: Physics, integrator: str, tau: float = TA
     if integrator not in INTEGRATORS:
         raise ValueError(f"unknown integrator {integrator!r}; choose from {sorted(INTEGRATORS)}")
     return INTEGRATORS[integrator](state, force, physics, tau)
+
+
+def mechanical_energy(state: State, physics: Physics) -> np.ndarray:
+    _, x_dot, theta, theta_dot = state
+    m, l = physics.pole_mass, physics.pole_half_length
+    pole_vx = x_dot + l * theta_dot * np.cos(theta)
+    pole_vy = -l * theta_dot * np.sin(theta)
+    rod_inertia = m * (2 * l) ** 2 / 12
+    kinetic = (0.5 * physics.cart_mass * x_dot**2 + 0.5 * m * (pole_vx**2 + pole_vy**2)
+               + 0.5 * rod_inertia * theta_dot**2)
+    return kinetic + m * physics.gravity * l * np.cos(theta)

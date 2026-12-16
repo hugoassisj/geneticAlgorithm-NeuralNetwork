@@ -89,3 +89,16 @@ def test_interactive_session_logic_without_a_window(tmp_path):
         session.advance()
     session.key("r")
     assert session.steps == 0 and np.isfinite(session.state).all()
+
+
+def test_a_genome_that_does_not_fit_its_network_is_rejected(tmp_path):
+    import pytest
+
+    from ga_nn.model import Controller, save_controller
+    from ga_nn.network import MLP
+    from ga_nn.tasks import TASKS
+
+    path = tmp_path / "broken.npz"
+    save_controller(path, Controller(TASKS["balance"], MLP([4, 1]), np.zeros(3)))
+    with pytest.raises(ValueError, match="does not match"):
+        load_controller(path)

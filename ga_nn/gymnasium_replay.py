@@ -9,17 +9,7 @@ ENV_ID = "CartPole-v1"
 
 
 def is_cartpole_v1(task: Task) -> bool:
-    balance = TASKS["balance"]
-    return (
-        task.start == balance.start
-        and task.angle_limit == balance.angle_limit
-        and task.continuous == balance.continuous
-        and task.uses_setpoint == balance.uses_setpoint
-        and task.normalize_observations == balance.normalize_observations
-        and task.push_probability == 0
-        and not task.randomize_physics
-        and task.observation_noise == 0
-    )
+    return task == TASKS["balance"].with_options(max_steps=task.max_steps)
 
 
 def gymnasium_returns(network: MLP, genome: np.ndarray, seeds: Iterable[int], max_steps: int = 500) -> list[float]:

@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from ga_nn.benchmark import interquartile_mean, markdown_table, model_filename
+from ga_nn.cli import positive_int
 from ga_nn.model import load_controller
 from ga_nn.reference import A_PRIORI, VALIDATION_TUNED, reference_controller, reference_returns
 from ga_nn.simulate import Evaluator
@@ -32,8 +33,10 @@ def evolved_scores(task: str, models: list[Path], test_seeds: list[int]) -> dict
     network = controllers[0].network
     population = np.stack([controller.genome for controller in controllers])
     scores = {}
+    if any(controller.task.max_steps != TASKS[task].max_steps for controller in controllers):
+        raise ValueError(f"{task}: every controller must be scored on the preset episode length")
     for condition, options in CONDITIONS.items():
-        variation = TASKS[task].with_options(max_steps=controllers[0].task.max_steps, **options)
+        variation = TASKS[task].with_options(**options)
         scores[condition] = [round(float(score), 2) for score in Evaluator(variation, network)(population, test_seeds)]
     return scores
 
@@ -96,7 +99,7 @@ def summary_table(report: dict) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score every benchmark controller under perturbations unseen in "
                                                  "training, on the held-out test episodes.")
-    parser.add_argument("--test-episodes", type=int, default=100)
+    parser.add_argument("--test-episodes", type=positive_int, default=100)
     report = evaluate_all(parser.parse_args().test_episodes)
     OUTPUT.write_text(json.dumps(report, indent=1))
     print(f"\n{summary_table(report)}\n\nwrote {OUTPUT.relative_to(ROOT)}")
