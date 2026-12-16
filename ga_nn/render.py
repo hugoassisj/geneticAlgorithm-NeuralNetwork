@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -7,59 +8,76 @@ from .model import Controller
 from .physics import Physics
 from .simulate import Trajectory
 
-CART_WIDTH, CART_HEIGHT = 0.5, 0.25
+CART_WIDTH, CART_HEIGHT, WHEEL_RADIUS = 0.5, 0.22, 0.05
+TRACK_HEIGHT = -CART_HEIGHT / 2 - 2 * WHEEL_RADIUS
 PUSH_VISIBLE_STEPS = 12
 FORCE_ARROW_METRES_PER_NEWTON = 0.05
 PUSH_ARROW_METRES_PER_NEWTON = 0.02
-CART_COLOUR, POLE_COLOUR, TARGET_COLOUR, PUSH_COLOUR = "#257de0", "#f47230", "#00b894", "#ec4647"
+INK, SECONDARY_INK, TRACK_COLOUR = "#191919", "#666666", "#bdbdbd"
+CART_COLOUR, POLE_COLOUR, FORCE_COLOUR, TARGET_COLOUR, PUSH_COLOUR = INK, "#257de0", "#e76624", SECONDARY_INK, "#ec4647"
 
 
 class CartPoleDrawing:
     def __init__(self, ax, pole_half_length: float = physics.POLE_HALF_LENGTH, show_target: bool = False):
-        from matplotlib.patches import Rectangle
+        from matplotlib.patches import Circle, FancyBboxPatch
 
         self.ax = ax
         self.pole_length = 2.0 * pole_half_length
-        half_width = physics.TRACK_LIMIT + 0.5
-        half_height = self.pole_length + 0.25
-        ax.set_xlim(-half_width, half_width)
-        ax.set_ylim(-half_height, half_height)
+        limit = physics.TRACK_LIMIT
+        ax.set_xlim(-limit - 0.4, limit + 0.4)
+        ax.set_ylim(-self.pole_length - 0.12, self.pole_length + 0.3)
         ax.set_aspect("equal")
+        ax.grid(False)
         ax.set_yticks([])
-        ax.set_xlabel("cart position (m)")
-        for spine in ("top", "right", "left"):
-            ax.spines[spine].set_visible(False)
-        ax.axhline(0.0, color="#8c8c8c", linewidth=1.5, zorder=0)
-        for edge in (-physics.TRACK_LIMIT, physics.TRACK_LIMIT):
-            ax.axvline(edge, color="#8c8c8c", linewidth=1.0, linestyle=":", zorder=0)
+        ax.set_xticks(range(-2, 3), [f"{tick} m" if tick else "0" for tick in range(-2, 3)])
+        ax.tick_params(axis="x", length=0, labelsize=8, labelcolor=SECONDARY_INK, pad=2)
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        ax.plot([-limit, limit], [TRACK_HEIGHT, TRACK_HEIGHT], color=TRACK_COLOUR, linewidth=2, zorder=0,
+                solid_capstyle="butt")
+        for edge in (-limit, limit):
+            ax.plot([edge, edge], [TRACK_HEIGHT, TRACK_HEIGHT + 0.18], color=TRACK_COLOUR, linewidth=2, zorder=0)
 
-        self.target_line = ax.axvline(0.0, color=TARGET_COLOUR, linestyle="--", linewidth=1.2,
-                                      visible=show_target, zorder=0)
-        self.target_marker, = ax.plot([0.0], [-0.12], marker="^", markersize=10, color=TARGET_COLOUR,
+        self.target_line, = ax.plot([0.0, 0.0], [TRACK_HEIGHT, self.pole_length], color=TARGET_COLOUR,
+                                    linestyle=(0, (4, 3)), linewidth=1.2, visible=show_target, zorder=0)
+        self.target_marker, = ax.plot([0.0], [TRACK_HEIGHT - 0.12], marker="^", markersize=8, color=TARGET_COLOUR,
                                       visible=show_target, zorder=1)
-        self.cart = Rectangle((-CART_WIDTH / 2, -CART_HEIGHT / 2), CART_WIDTH, CART_HEIGHT,
-                              facecolor=CART_COLOUR, edgecolor="#191919", zorder=3)
+        self.target_label = ax.text(0.0, self.pole_length + 0.04, "target", ha="center", va="bottom", fontsize=8,
+                                    color=TARGET_COLOUR, visible=show_target)
+        self.cart = FancyBboxPatch((-CART_WIDTH / 2, -CART_HEIGHT / 2), CART_WIDTH, CART_HEIGHT,
+                                   boxstyle="round,pad=0,rounding_size=0.04", facecolor=CART_COLOUR,
+                                   edgecolor="none", zorder=3)
         ax.add_patch(self.cart)
+        self.wheels = [Circle((0.0, TRACK_HEIGHT + WHEEL_RADIUS), WHEEL_RADIUS, facecolor=INK, zorder=2)
+                       for _ in range(2)]
+        for wheel in self.wheels:
+            ax.add_patch(wheel)
         self.pole, = ax.plot([0, 0], [0, self.pole_length], color=POLE_COLOUR, linewidth=5,
                              solid_capstyle="round", zorder=4)
-        self.axle, = ax.plot([0], [0], "o", color="#191919", markersize=4, zorder=5)
+        self.axle, = ax.plot([0], [0], "o", markerfacecolor="white", markeredgecolor=INK, markersize=5, zorder=5)
         self.arrows = []
-        self.caption = ax.text(0.01, 0.97, "", transform=ax.transAxes, va="top", family="monospace", fontsize=9)
+        self.caption = ax.text(1.0, 1.02, "", transform=ax.transAxes, ha="right", va="bottom", fontsize=9,
+                               color=SECONDARY_INK)
 
     def update(self, x: float, theta: float, target: float = 0.0, force: float = 0.0, push: float = 0.0,
                caption: str = "") -> None:
         self.cart.set_x(x - CART_WIDTH / 2)
+        for wheel, side in zip(self.wheels, (-1, 1), strict=True):
+            wheel.set_center((x + side * CART_WIDTH / 3, TRACK_HEIGHT + WHEEL_RADIUS))
         self.pole.set_data([x, x + self.pole_length * np.sin(theta)], [0.0, self.pole_length * np.cos(theta)])
         self.axle.set_data([x], [0.0])
         self.target_line.set_xdata([target, target])
         self.target_marker.set_xdata([target])
+        self.target_label.set_x(target)
         for arrow in self.arrows:
             arrow.remove()
         self.arrows = []
         if force:
+            length = FORCE_ARROW_METRES_PER_NEWTON * force
+            head = min(0.07, 0.6 * abs(length))
             self.arrows.append(self.ax.arrow(
-                x, -0.25, FORCE_ARROW_METRES_PER_NEWTON * force, 0.0, width=0.02, head_width=0.08,
-                head_length=0.06, color=CART_COLOUR, zorder=2))
+                x, TRACK_HEIGHT - 0.3, length, 0.0, width=0.025, head_width=0.09 * head / 0.07 + 0.025,
+                head_length=head, color=FORCE_COLOUR, length_includes_head=True, zorder=2))
         if push:
             length = PUSH_ARROW_METRES_PER_NEWTON * push
             tail = x - np.sign(push) * CART_WIDTH / 2 - length
@@ -82,31 +100,43 @@ def held_pushes(pushes: np.ndarray) -> np.ndarray:
 
 
 def save_animation(trajectory: Trajectory, path: Path, title: str = "", show_target: bool = False,
-                   fps: int = 25, dpi: int = 80) -> None:
+                   fps: int = 25, dpi: int = 100) -> None:
+    save_animation_grid([trajectory], [title], path, columns=1, show_target=show_target, fps=fps, dpi=dpi)
+
+
+def save_animation_grid(trajectories: Sequence[Trajectory], titles: Sequence[str], path: Path, columns: int = 2,
+                        show_target: bool = False, fps: int = 25, dpi: int = 100) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation, PillowWriter
 
-    steps_per_frame = max(1, round(1.0 / (fps * trajectory.dt)))
-    pushes = held_pushes(trajectory.push)
-    returns = np.cumsum(trajectory.reward)
+    dt = trajectories[0].dt
+    steps_per_frame = max(1, round(1.0 / (fps * dt)))
+    length = max(len(trajectory) for trajectory in trajectories)
+    rows = -(-len(trajectories) // columns)
+    fig, axes = plt.subplots(rows, columns, figsize=(7 * columns, 2.9 * rows), squeeze=False)
+    panels = []
+    for ax, trajectory, title in zip(axes.flat, trajectories, titles, strict=False):
+        ax.set_title(title, fontsize=10.5, color=INK, loc="left")
+        panels.append((CartPoleDrawing(ax, trajectory.pole_half_length, show_target), trajectory,
+                       held_pushes(trajectory.push), np.cumsum(trajectory.reward)))
+    for ax in axes.flat[len(trajectories):]:
+        ax.axis("off")
 
-    fig, ax = plt.subplots(figsize=(7, 3.4))
-    ax.set_title(title, fontsize=10)
-    drawing = CartPoleDrawing(ax, trajectory.pole_half_length, show_target)
-
-    def draw(i: int) -> list:
-        drawing.update(trajectory.x[i], trajectory.theta[i], trajectory.target[i], trajectory.force[i], pushes[i],
-                       f"t = {i * trajectory.dt:5.2f} s\nreturn {returns[i]:6.1f}")
+    def draw(frame: int) -> list:
+        for drawing, trajectory, pushes, returns in panels:
+            i = min(frame, len(trajectory) - 1)
+            drawing.update(trajectory.x[i], trajectory.theta[i], trajectory.target[i], trajectory.force[i],
+                           pushes[i], f"t = {i * dt:.2f} s    return {returns[i]:.1f}")
         return []
 
     fig.tight_layout()
-    animation = FuncAnimation(fig, draw, frames=range(0, len(trajectory), steps_per_frame))
+    animation = FuncAnimation(fig, draw, frames=range(0, length, steps_per_frame))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    animation.save(path, writer=PillowWriter(fps=round(1.0 / (steps_per_frame * trajectory.dt))), dpi=dpi)
+    animation.save(path, writer=PillowWriter(fps=round(1.0 / (steps_per_frame * dt))), dpi=dpi)
     plt.close(fig)
 
 
@@ -171,8 +201,8 @@ class InteractiveSession:
         return self.visible_push
 
     def caption(self) -> str:
-        text = f"t = {self.steps * physics.TAU:6.2f} s\nreturn {self.total_reward:7.1f}"
-        return text + "\n(paused)" if self.paused else text
+        text = f"t = {self.steps * physics.TAU:.2f} s    return {self.total_reward:.1f}"
+        return text + "    (paused)" if self.paused else text
 
     def show(self) -> None:
         import matplotlib.pyplot as plt
