@@ -25,7 +25,8 @@ class Recipe:
 
 RECIPES = {
     "balance": Recipe(hidden=(8,), generations=100, episodes=5, ga=GAConfig(population_size=50)),
-    "setpoint": Recipe(hidden=(16,), generations=300, episodes=4, ga=GAConfig(population_size=200)),
+    "setpoint": Recipe(hidden=(16,), generations=2400, episodes=2,
+                       ga=GAConfig(population_size=50, tournament_size=8, mutation_rate=0.075, mutation_sigma=0.597)),
     "swingup": Recipe(hidden=(16,), generations=1000, episodes=3, ga=GAConfig(population_size=200)),
     "swingup-setpoint": Recipe(hidden=(24,), generations=1000, episodes=4, ga=GAConfig(population_size=200)),
 }
