@@ -7,5 +7,4 @@ dist/
 .ruff_cache/
 .venv/
 venv/
-results/models/
-results/*.log
+results/**/*.log
