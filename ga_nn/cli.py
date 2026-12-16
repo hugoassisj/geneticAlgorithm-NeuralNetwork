@@ -166,6 +166,12 @@ def command_benchmark(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_merge(args: argparse.Namespace) -> int:
+    benchmark.merge_record_files(args.results, args.output)
+    print(f"Merged {len(args.results)} files into {args.output}")
+    return 0
+
+
 def command_summarize(args: argparse.Namespace) -> int:
     for path in args.results:
         print(f"{path}\n")
@@ -260,6 +266,11 @@ def build_parser() -> argparse.ArgumentParser:
     summarize_parser = commands.add_parser("summarize", help="statistics and paired tests of saved benchmark results")
     summarize_parser.add_argument("results", nargs="+", type=Path, help="results/<task>.json files")
     summarize_parser.set_defaults(run=command_summarize)
+
+    merge_parser = commands.add_parser("merge", help="combine benchmark results of one task run on several machines")
+    merge_parser.add_argument("results", nargs="+", type=Path, help="results/<task>.json files")
+    merge_parser.add_argument("--output", type=Path, required=True)
+    merge_parser.set_defaults(run=command_merge)
     return parser
 
 
