@@ -1,6 +1,7 @@
 import argparse
 import json
 import shutil
+import textwrap
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -8,20 +9,24 @@ import numpy as np
 from matplotlib.colors import to_rgb
 from matplotlib.patches import Rectangle
 
-from ga_nn import physics
+from ga_nn import cli, physics
 from ga_nn.benchmark import model_filename
 from ga_nn.model import load_controller
-from ga_nn.mujoco_check import MuJoCoCartPole
+from ga_nn.mujoco_replay import MuJoCoCartPole
 from ga_nn.physics import Physics
-from ga_nn.render import save_animation
+from ga_nn.render import save_animation, save_animation_grid
 from ga_nn.simulate import Evaluator
 from ga_nn.tasks import TASKS
-from ga_nn.train import evaluation_seeds
+from ga_nn.train import TrainingRun, evaluation_seeds
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGES = ROOT / "docs" / "img"
+FIGURES = ROOT / "docs" / "figures"
 RESULTS = ROOT / "results"
+MAIN = RESULTS / "main"
+PERTURBED_TRAINING = RESULTS / "perturbed-training"
 MODELS = ROOT / "models"
+ROBUSTNESS = RESULTS / "robustness.json"
+SENSITIVITY = RESULTS / "sensitivity"
 
 INK, SECONDARY_INK, GRID = "#191919", "#666666", "#e6e6e6"
 SERIES = ["#257de0", "#f47230", "#00b894"]
@@ -31,6 +36,12 @@ VARIANTS = {
     "ga:gene": (SERIES[1], "GA, gene crossover"),
     "ga:none": (SERIES[2], "GA, mutation only"),
     "random-search": (BASELINE, "random search"),
+}
+TICK_LABELS = {
+    "ga:neuron": "neuron\ncrossover",
+    "ga:gene": "gene\ncrossover",
+    "ga:none": "mutation\nonly",
+    "random-search": "random\nsearch",
 }
 TASK_ORDER = ["balance", "setpoint", "swingup", "swingup-setpoint"]
 SHOWCASE_VARIANT = "ga:neuron"
@@ -56,15 +67,20 @@ plt.rcParams.update({
 })
 
 
+def wrote(path: Path, detail: str = "") -> None:
+    print(f"wrote {path.relative_to(ROOT)}{detail}")
+
+
 def save(fig, name: str) -> None:
-    IMAGES.mkdir(parents=True, exist_ok=True)
-    fig.savefig(IMAGES / name)
+    FIGURES.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIGURES / name)
     plt.close(fig)
-    print(f"wrote docs/img/{name}")
+    wrote(FIGURES / name)
 
 
 def caption(fig, text: str, y: float) -> None:
-    fig.text(0.0, y, text, color=SECONDARY_INK, fontsize=8.5)
+    characters_per_line = int(fig.get_figwidth() * 15)
+    fig.text(0.0, y, textwrap.fill(text, characters_per_line), color=SECONDARY_INK, fontsize=8.5, va="top")
 
 
 def mechanical_energy(state, body: Physics = NOMINAL) -> float:
@@ -126,11 +142,11 @@ def figure_physics() -> None:
     save(fig, "physics_validation.png")
 
 
-def load_results() -> dict:
-    results = {task: json.loads((RESULTS / f"{task}.json").read_text())
-               for task in TASK_ORDER if (RESULTS / f"{task}.json").exists()}
+def load_results(directory: Path = MAIN) -> dict:
+    results = {task: json.loads((directory / f"{task}.json").read_text())
+               for task in TASK_ORDER if (directory / f"{task}.json").exists()}
     if not results:
-        raise SystemExit("no results/*.json found: run `python -m ga_nn benchmark` first")
+        raise SystemExit(f"no benchmark records in {directory.relative_to(ROOT)}: run scripts/run_experiments.sh first")
     return results
 
 
@@ -190,13 +206,130 @@ def figure_test_scores(results: dict) -> None:
                        linewidth=1, zorder=3)
             ax.plot([position - 0.3, position + 0.3], [np.median(scores)] * 2, color=INK, linewidth=2, zorder=4)
         draw_solved_line(ax, task)
-        ax.set_xticks(range(len(variants)), [VARIANTS[v][1].replace(", ", "\n") for v in variants], fontsize=8)
+        ax.set_xticks(range(len(variants)), [TICK_LABELS[v] for v in variants], fontsize=8)
         ax.set_xlim(-0.6, len(variants) - 0.4)
         ax.grid(axis="x", visible=False)
     panels[0][0].set_ylabel("mean return, 100 test episodes")
     caption(fig, "One dot per independent run (the same seeds for every variant); black bar: median; dashed: solved "
-            "threshold. Test episodes are never used for training or model selection.", -0.1)
+            "threshold. The first three columns are GA variants. Test episodes are never used for training or "
+            "model selection.", -0.12)
     save(fig, "test_scores.png")
+
+
+def stopped_early(run: dict, results: dict, task: str) -> bool:
+    return run["generations"] < results[task]["variants"][run["variant"]]["generations"]
+
+
+def figure_runtime(results: dict) -> None:
+    tasks = [task for task in TASK_ORDER if task in results and task != "balance"]
+    fig, axes = plt.subplots(1, len(tasks), figsize=(3.6 * len(tasks), 3.3), squeeze=False)
+    for ax, task in zip(axes[0], tasks, strict=True):
+        budget = max(run["episodes_simulated"] for run in results[task]["runs"])
+        for variant, (colour, label) in VARIANTS.items():
+            runs = runs_of(results, task, variant)
+            if not runs:
+                continue
+            reached = np.sort([run["episodes_simulated"] for run in runs if stopped_early(run, results, task)])
+            fractions = np.arange(1, len(reached) + 1) / len(runs)
+            ax.step(np.concatenate([[0], reached, [budget]]),
+                    np.concatenate([[0], fractions, [fractions[-1] if len(fractions) else 0]]),
+                    where="post", color=colour, linewidth=2, label=label)
+        ax.set(xlim=(0, budget), ylim=(0, 1.02), xlabel="episodes simulated")
+        ax.set_title(task, loc="left")
+        ax.xaxis.set_major_formatter(lambda value, _: f"{value / 1e3:.0f}k")
+    axes[0][0].set_ylabel("fraction of runs")
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.1))
+    fig.subplots_adjust(wspace=0.3)
+    caption(fig, "Run-time distribution: the fraction of runs whose returned network had reached the solved "
+            "threshold on the 100 validation episodes, against the training and validation episodes simulated so far. "
+            "Runs that never did are censored at the end of their budget.", -0.08)
+    save(fig, "runtime_distribution.png")
+
+
+ROBUSTNESS_SERIES = {
+    "ga:neuron": ("GA, neuron crossover", SERIES[0], "o", True),
+    "ga:neuron trained with perturbations": ("same GA, trained with perturbations", SERIES[1], "o", True),
+    "random-search": ("random search", BASELINE, "o", True),
+    "reference, tuned on validation": ("classical controller, tuned on validation", INK, "D", True),
+    "reference, a priori": ("classical controller, a priori settings", INK, "D", False),
+}
+
+
+def figure_robustness() -> None:
+    report = json.loads(ROBUSTNESS.read_text())
+    conditions = list(report["conditions"])
+    tasks = [task for task in TASK_ORDER if task in report["tasks"]]
+    fig, axes = plt.subplots(2, 2, figsize=(11, 7.4), squeeze=False)
+    offsets = np.linspace(-0.28, 0.28, len(ROBUSTNESS_SERIES))
+    for ax, task in zip(axes.flat, tasks, strict=False):
+        for offset, (key, (label, colour, marker, filled)) in zip(offsets, ROBUSTNESS_SERIES.items(), strict=True):
+            if key not in report["tasks"][task]:
+                continue
+            scores = report["tasks"][task][key]["scores"]
+            for position, condition in enumerate(conditions):
+                values = np.array(scores[condition])
+                low, middle, high = np.percentile(values, [25, 50, 75])
+                if len(values) > 1:
+                    ax.plot([position + offset] * 2, [low, high], color=colour, linewidth=1.6, zorder=2)
+                ax.plot(position + offset, middle, marker=marker, markersize=7 if marker == "o" else 6,
+                        color=colour, markerfacecolor=colour if filled else "white", markeredgewidth=1.4,
+                        linestyle="none", zorder=3, label=label if position == 0 else None)
+        draw_solved_line(ax, task)
+        ax.set_xticks(range(len(conditions)), conditions)
+        ax.set_xlim(-0.55, len(conditions) - 0.45)
+        ax.grid(axis="x", visible=False)
+    for ax in axes.flat[len(tasks):]:
+        ax.axis("off")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("mean return, 100 test episodes")
+    handles, labels = max((ax.get_legend_handles_labels() for ax in axes.flat), key=lambda pair: len(pair[0]))
+    columns = 3
+    order = [index for column in range(columns) for index in range(column, len(handles), columns)]
+    fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="lower center", ncol=columns,
+               bbox_to_anchor=(0.5, 0.9))
+    fig.subplots_adjust(top=0.88, hspace=0.35, wspace=0.22)
+    caption(fig, "Every controller on the same 100 test episodes, without and with perturbations that the nominal "
+            "controllers never met in training: random pushes (probability 0.02 per step, 20–40 N), physical "
+            "parameters drawn per episode, Gaussian sensor noise of 5 % of each signal's typical magnitude, and all "
+            "three together. Circles: median over independent runs, with the interquartile range. Diamonds: the "
+            "deterministic classical controllers.", -0.04)
+    save(fig, "robustness.png")
+
+
+def sensitivity_runs(name: str) -> list[float]:
+    return [run["test_score"] for run in json.loads((SENSITIVITY / f"{name}.json").read_text())["runs"]]
+
+
+def draw_sweep(ax, values: list, names: list[str], xlabel: str, default) -> None:
+    jitter = np.random.default_rng(1)
+    for position, (value, name) in enumerate(zip(values, names, strict=True)):
+        scores = np.array(sensitivity_runs(name))
+        colour = SERIES[0] if value == default else BASELINE
+        ax.scatter(position + jitter.uniform(-0.15, 0.15, len(scores)), scores, s=30, color=colour,
+                   edgecolor="white", linewidth=1, zorder=3)
+        ax.plot([position - 0.28, position + 0.28], [np.median(scores)] * 2, color=INK, linewidth=2, zorder=4)
+    ax.axhline(TASKS["setpoint"].solved_score, color=SECONDARY_INK, linestyle=(0, (4, 3)), linewidth=1)
+    ax.set_xticks(range(len(values)), [str(value) for value in values])
+    ax.set_xlim(-0.6, len(values) - 0.4)
+    ax.set_xlabel(xlabel)
+    ax.grid(axis="x", visible=False)
+
+
+def figure_sensitivity() -> None:
+    sigmas = [0.05, 0.1, 0.2, 0.4]
+    populations = [50, 100, 200, 400]
+    fig, (left, right) = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True)
+    draw_sweep(left, sigmas, [f"sigma-{sigma}" if sigma != 0.2 else "population-200" for sigma in sigmas],
+               "mutation step size σ (population 200)", 0.2)
+    draw_sweep(right, populations, [f"population-{size}" for size in populations],
+               "population size (generations × population = 60 000)", 200)
+    left.set_ylabel("mean return, 100 test episodes")
+    left.set_title("setpoint", loc="left")
+    caption(fig, "Sensitivity of the GA with neuron crossover on setpoint: one dot per independent run (run seeds "
+            "300–309, shared by all settings), black bar: median, blue: the setting used everywhere else, dashed: "
+            "solved threshold.", -0.1)
+    save(fig, "sensitivity.png")
 
 
 def representative_run(results: dict, task: str) -> dict:
@@ -208,29 +341,11 @@ def representative_run(results: dict, task: str) -> dict:
 
 def select_models(results: dict) -> None:
     MODELS.mkdir(exist_ok=True)
-    rows = []
     for task in results:
         run = representative_run(results, task)
-        source = RESULTS / "models" / model_filename(task, SHOWCASE_VARIANT, run["seed"])
+        source = MAIN / "models" / model_filename(task, SHOWCASE_VARIANT, run["seed"])
         shutil.copyfile(source, MODELS / f"{task}.npz")
-        mujoco = "—" if run["mujoco_score"] is None else f"{run['mujoco_score']:.1f}"
-        rows.append(f"| `{task}.npz` | {SHOWCASE_VARIANT} | {run['seed']} | {run['test_score']:.1f} | {mujoco} | "
-                    f"{run['solved_score']:.0f} |")
-        print(f"models/{task}.npz <- {source.relative_to(ROOT)}")
-    (MODELS / "README.md").write_text("\n".join([
-        "# Pre-trained controllers",
-        "",
-        "Each file is the controller of one benchmark run (`results/<task>.json`): among the runs of the "
-        f"`{SHOWCASE_VARIANT}` variant that solved the task, the one whose test score is closest to their median.",
-        "Scores are mean returns over the same 100 held-out test episodes.",
-        "",
-        "| file | variant | run seed | test score | MuJoCo score | solved threshold |",
-        "|---|---|---|---|---|---|",
-        *rows,
-        "",
-        "Replay one with `python -m ga_nn play models/<file> --mujoco`, or watch it with `--interactive`.",
-        "",
-    ]))
+        print(f"models/{task}.npz <- {source.relative_to(ROOT)} (test score {run['test_score']:.1f})")
 
 
 def draw_strobe(ax, trajectory, until: int, every: int = 3) -> None:
@@ -250,26 +365,62 @@ def draw_strobe(ax, trajectory, until: int, every: int = 3) -> None:
     ax.axis("off")
 
 
-def figure_showcase() -> None:
-    demos = [
-        ("balance", {}, "balance.gif", "balance: the CartPole-v1 benchmark"),
-        ("balance", {"push_probability": 0.02}, "balance_pushes.gif",
-         "balance under random pushes (unseen in training)"),
-        ("setpoint", {}, "setpoint.gif", "set-point tracking: the target jumps every 5 s"),
-        ("swingup", {}, "swingup.gif", "swing-up from hanging, then hold upright"),
-        ("swingup-setpoint", {}, "swingup_setpoint.gif", "swing-up, then follow a moving target"),
-    ]
-    for task_name, variation, filename, title in demos:
-        path = MODELS / f"{task_name}.npz"
-        if not path.exists():
-            print(f"skipped {filename}: {path.relative_to(ROOT)} not found")
-            continue
-        controller = load_controller(path)
-        task = controller.task.with_options(**variation)
-        trajectory = Evaluator(task, controller.network).trajectory(controller.genome, FIRST_TEST_SEED)
-        save_animation(trajectory, IMAGES / filename, title=title, show_target=task.uses_setpoint)
-        print(f"wrote docs/img/{filename} (return {trajectory.total_reward:.1f})")
+EVOLUTION_SNAPSHOTS = (0, 50, 200)
 
+
+class SnapshotRun(TrainingRun):
+    def __init__(self, config, generations: tuple[int, ...]):
+        super().__init__(config, log=None)
+        self.wanted = set(generations)
+        self.snapshots: dict[int, np.ndarray] = {}
+
+    def should_stop(self, stats, best_genome: np.ndarray) -> bool:
+        if stats.generation in self.wanted:
+            self.snapshots[stats.generation] = best_genome.copy()
+        return super().should_stop(stats, best_genome)
+
+
+def figure_evolution(results: dict) -> None:
+    run = representative_run(results, "swingup")
+    arguments = cli.build_parser().parse_args(["train", "--task", "swingup"])
+    snapshot_run = SnapshotRun(cli.train_config(arguments, "ga", "neuron", run["seed"]), EVOLUTION_SNAPSHOTS)
+    result = snapshot_run.run()
+    saved = load_controller(MODELS / "swingup.npz")
+    if not np.array_equal(result.genome, saved.genome):
+        raise SystemExit("the re-run did not reproduce models/swingup.npz")
+    evaluator = Evaluator(saved.task, saved.network)
+    genomes = [snapshot_run.snapshots[generation] for generation in EVOLUTION_SNAPSHOTS] + [result.genome]
+    titles = [f"best network of generation {generation}" for generation in EVOLUTION_SNAPSHOTS]
+    titles.append(f"returned network, after {result.generations} generations")
+    trajectories = [evaluator.trajectory(genome, FIRST_TEST_SEED) for genome in genomes]
+    save_animation_grid(trajectories, titles, FIGURES / "evolution.gif", columns=2)
+    returns = ", ".join(f"{trajectory.total_reward:.1f}" for trajectory in trajectories)
+    wrote(FIGURES / "evolution.gif", f" (returns {returns})")
+
+
+def perturbed_training_model(task: str) -> Path:
+    run = representative_run(load_results(PERTURBED_TRAINING), task)
+    return PERTURBED_TRAINING / "models" / model_filename(task, SHOWCASE_VARIANT, run["seed"])
+
+
+def figure_animations() -> None:
+    demos = [
+        (MODELS / "balance.npz", "balance.gif", "balance: the CartPole-v1 benchmark"),
+        (perturbed_training_model("balance"), "balance_perturbed.gif",
+         "balance with pushes, varied physics and sensor noise"),
+        (MODELS / "setpoint.npz", "setpoint.gif", "set-point tracking: the target jumps every 5 s"),
+        (MODELS / "swingup.npz", "swingup.gif", "swing-up from hanging, then hold upright"),
+        (MODELS / "swingup-setpoint.npz", "swingup_setpoint.gif", "swing-up, then follow a moving target"),
+    ]
+    for path, filename, title in demos:
+        controller = load_controller(path)
+        evaluator = Evaluator(controller.task, controller.network)
+        trajectory = evaluator.trajectory(controller.genome, FIRST_TEST_SEED)
+        save_animation(trajectory, FIGURES / filename, title=title, show_target=controller.task.uses_setpoint)
+        wrote(FIGURES / filename, f" from {path.relative_to(ROOT)} (return {trajectory.total_reward:.1f})")
+
+
+def figure_strobes() -> None:
     controller = load_controller(MODELS / "swingup.npz")
     trajectory = Evaluator(controller.task, controller.network).trajectory(controller.genome, FIRST_TEST_SEED)
     caught = int(np.argmax(np.cos(trajectory.theta) > 0.99)) + 25
@@ -291,29 +442,46 @@ def figure_showcase() -> None:
              fontsize=17, color=SECONDARY_INK)
     fig.text(0.06, 0.715, "benchmarked over independent runs and validated against Gymnasium and MuJoCo.",
              fontsize=17, color=SECONDARY_INK)
-    IMAGES.mkdir(parents=True, exist_ok=True)
-    fig.savefig(IMAGES / "social_preview.png", dpi=100, bbox_inches=None)
+    FIGURES.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIGURES / "social_preview.png", dpi=100, bbox_inches=None)
     plt.close(fig)
-    print("wrote docs/img/social_preview.png")
+    wrote(FIGURES / "social_preview.png")
+
+
+STEPS = {
+    "physics": "integrator accuracy against MuJoCo",
+    "results": "fitness curves, test scores and run-time distributions of the main benchmark",
+    "robustness": "scores under perturbations, from results/robustness.json",
+    "sensitivity": "mutation step size and population size",
+    "models": "copy one representative controller per task from the main benchmark to models/",
+    "showcase": "animations, the evolution animation and the still images",
+}
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Regenerate the figures in docs/img and the controllers in models/.")
-    parser.add_argument("steps", nargs="+", choices=["physics", "results", "models", "showcase"],
-                        help="physics: integrators vs MuJoCo; results: benchmark figures; "
-                             "models: pick showcase controllers from the benchmark; showcase: animations and images")
-    steps = parser.parse_args().steps
+    parser = argparse.ArgumentParser(description="Regenerate docs/figures and models/ from the experiment records.")
+    parser.add_argument("steps", nargs="*", metavar="step",
+                        help="; ".join(f"{name}: {meaning}" for name, meaning in STEPS.items()) + " (default: all)")
+    steps = parser.parse_args().steps or list(STEPS)
+    if unknown := set(steps) - set(STEPS):
+        parser.error(f"unknown step: {', '.join(sorted(unknown))}")
     if "physics" in steps:
         figure_physics()
-    if "results" in steps or "models" in steps:
+    if "results" in steps:
         results = load_results()
-        if "results" in steps:
-            figure_fitness(results)
-            figure_test_scores(results)
-        if "models" in steps:
-            select_models(results)
+        figure_fitness(results)
+        figure_test_scores(results)
+        figure_runtime(results)
+    if "robustness" in steps:
+        figure_robustness()
+    if "sensitivity" in steps:
+        figure_sensitivity()
+    if "models" in steps:
+        select_models(load_results())
     if "showcase" in steps:
-        figure_showcase()
+        figure_animations()
+        figure_strobes()
+        figure_evolution(load_results())
 
 
 if __name__ == "__main__":
