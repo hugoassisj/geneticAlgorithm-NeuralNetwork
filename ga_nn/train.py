@@ -1,3 +1,4 @@
+import math
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -39,7 +40,7 @@ class TrainConfig:
     generations: int = 100
     episodes: int = 5
     validation_episodes: int = 100
-    validation_interval: int = 10
+    checkpoints: int = 50
     finalists: int = 5
     method: str = "ga"
     stop_when_solved: bool = False
@@ -48,10 +49,9 @@ class TrainConfig:
     def __post_init__(self) -> None:
         if self.method not in METHODS:
             raise ValueError(f"unknown method {self.method!r}; choose from {sorted(METHODS)}")
-        counts = (self.generations, self.episodes, self.validation_episodes, self.validation_interval, self.finalists)
+        counts = (self.generations, self.episodes, self.validation_episodes, self.checkpoints, self.finalists)
         if min(counts) < 1:
-            raise ValueError("generations, episodes, validation_episodes, validation_interval and finalists "
-                             "must be positive")
+            raise ValueError("generations, episodes, validation_episodes, checkpoints and finalists must be positive")
 
     @property
     def episode_budget(self) -> int:
@@ -97,6 +97,11 @@ class ValidationBoard:
         return self.best_score
 
 
+def checkpoint_generations(generations: int, checkpoints: int) -> frozenset[int]:
+    count = min(generations, checkpoints)
+    return frozenset(math.ceil((k + 1) * generations / count) - 1 for k in range(count))
+
+
 class TrainingRun:
     def __init__(self, config: TrainConfig, log: Log | None):
         self.config = config
@@ -108,6 +113,7 @@ class TrainingRun:
         self.optimizer = METHODS[config.method](config.ga, self.network.init_genome, self.rng,
                                                 self.network.neuron_groups())
         self.validation = ValidationBoard(self.evaluator, evaluation_seeds("validation", config.validation_episodes))
+        self.checkpoints = checkpoint_generations(config.generations, config.checkpoints)
         self.training_episodes = 0
         self.generations_to_solve: int | None = None
         self.episodes_to_solve: int | None = None
@@ -121,14 +127,10 @@ class TrainingRun:
         self.training_episodes += len(population) * len(seeds)
         return self.evaluator(population, seeds)
 
-    def is_checkpoint(self, generation: int) -> bool:
-        last = generation == self.config.generations - 1
-        return last or (generation + 1) % self.config.validation_interval == 0
-
     def after_generation(self, stats: GenerationStats, ranked_population: np.ndarray) -> bool:
         self.log(f"gen {stats.generation:4d} | best {stats.best:7.1f} | mean {stats.mean:7.1f} | "
                  f"worst {stats.worst:7.1f} | {stats.seconds:5.2f}s")
-        if not self.is_checkpoint(stats.generation):
+        if stats.generation not in self.checkpoints:
             return False
         best = self.validation.score(ranked_population[:self.config.finalists])
         self.log(f"           best validation score so far ({len(self.validation.seeds)} held-out episodes): "
