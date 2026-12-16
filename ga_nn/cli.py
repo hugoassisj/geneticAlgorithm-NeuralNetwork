@@ -13,7 +13,7 @@ from .mujoco_replay import mujoco_returns
 from .network import ACTIVATIONS
 from .simulate import Evaluator
 from .tasks import TASKS, Task, evaluation_seeds
-from .train import METHODS, RECIPES, TrainConfig, train
+from .train import METHODS, TrainConfig, recipe_for, train
 
 EXAMPLES = """examples:
   python -m ga_nn train --task balance --seed 0
@@ -51,7 +51,7 @@ def given(args: argparse.Namespace, names: dict[str, str]) -> dict:
 
 
 def train_config(args: argparse.Namespace, method: str, crossover: str, seed: int | None) -> TrainConfig:
-    recipe = RECIPES[args.task]
+    recipe = recipe_for(args.task, method)
     return TrainConfig(
         task=task_with_variations(TASKS[args.task], args),
         hidden=tuple(recipe.hidden if args.hidden is None else args.hidden),
