@@ -239,7 +239,7 @@ def reference_returns(task: Task, controller: Policy, seeds: Iterable[int]) -> n
 
 UPRIGHT_GRID: dict[str, tuple[float, ...]] = {
     "position_scale": (physics.TRACK_LIMIT, 1.0, 0.5, 0.25, 0.125, 0.0625),
-    "angle_scale": tuple(tasks.GYMNASIUM_ANGLE_LIMIT * factor for factor in (2.0, 1.0, 0.5, 0.25)),
+    "angle_scale": tuple(tasks.GYMNASIUM_ANGLE_LIMIT * factor for factor in (1.0, 2.0, 0.5, 0.25)),
     "position_error_limit": (math.inf, 1.0, 0.5, 0.25),
 }
 SWINGUP_GRID: dict[str, tuple[float, ...]] = {
@@ -285,8 +285,12 @@ def tune_on_validation(
 VALIDATION_TUNED: dict[str, ReferenceSettings] = {
     "balance": A_PRIORI,
     "setpoint": ReferenceSettings(position_scale=0.5, position_error_limit=1.0),
-    "swingup": ReferenceSettings(position_scale=0.25, energy_gain=100.0, capture_angle=math.radians(30)),
+    "swingup": ReferenceSettings(
+        position_scale=0.25, angle_scale=2 * tasks.GYMNASIUM_ANGLE_LIMIT, energy_gain=100.0,
+        capture_angle=math.radians(45),
+    ),
     "swingup-setpoint": ReferenceSettings(
-        position_scale=0.25, position_error_limit=1.0, energy_gain=3.0, capture_angle=math.radians(30)
+        position_scale=0.25, angle_scale=2 * tasks.GYMNASIUM_ANGLE_LIMIT, position_error_limit=1.0, energy_gain=3.0,
+        capture_angle=math.radians(30),
     ),
 }
