@@ -1,5 +1,6 @@
 import argparse
 import dataclasses
+import itertools
 import json
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -27,10 +28,19 @@ def log_uniform(rng: np.random.Generator, low: float, high: float) -> float:
     return float(np.exp(rng.uniform(np.log(low), np.log(high))))
 
 
-def recipe_config(task: str) -> TrainConfig:
+def recipe_config(task: str, method: str) -> TrainConfig:
     recipe = RECIPES[task]
     return TrainConfig(task=TASKS[task], hidden=tuple(recipe.hidden), ga=recipe.ga, generations=recipe.generations,
-                       episodes=recipe.episodes)
+                       episodes=recipe.episodes, method=method)
+
+
+def random_search_grid(baseline: TrainConfig) -> list[TrainConfig]:
+    budget = baseline.episode_budget
+    combinations = itertools.product(SPACE["population_size"], SPACE["episodes"])
+    return [dataclasses.replace(baseline, ga=dataclasses.replace(baseline.ga, population_size=population),
+                                generations=budget // (population * episodes), episodes=episodes)
+            for population, episodes in combinations
+            if (population, episodes) != (baseline.ga.population_size, baseline.episodes)]
 
 
 def sampled_config(task: str, budget: int, rng: np.random.Generator) -> TrainConfig:
@@ -80,13 +90,17 @@ def mean_scores(runs: list[dict]) -> dict[int, float]:
     return {index: float(np.mean(scores)) for index, scores in by_config.items()}
 
 
-def tune(task: str, candidates: int, transfer_from: list[str], screening_seeds: list[int],
+def tune(task: str, method: str, candidates: int, transfer_from: list[str], screening_seeds: list[int],
          confirmation_seeds: list[int], finalists: int, workers: int | None) -> dict:
-    baseline = recipe_config(task)
-    rng = np.random.default_rng(list(TASKS).index(task))
+    environment_at_start = environment()
+    baseline = recipe_config(task, method)
     configs = [baseline]
-    configs += [transferred_config(task, baseline.episode_budget, source) for source in transfer_from]
-    configs += [sampled_config(task, baseline.episode_budget, rng) for _ in range(candidates)]
+    if method == "random-search":
+        configs += random_search_grid(baseline)
+    else:
+        rng = np.random.default_rng(list(TASKS).index(task))
+        configs += [transferred_config(task, baseline.episode_budget, source) for source in transfer_from]
+        configs += [sampled_config(task, baseline.episode_budget, rng) for _ in range(candidates)]
     print(f"{task}: budget {baseline.episode_budget:,} training episodes per run, {len(configs)} configurations",
           flush=True)
     screening = evaluate(configs, list(range(len(configs))), screening_seeds, workers)
@@ -101,7 +115,8 @@ def tune(task: str, candidates: int, transfer_from: list[str], screening_seeds: 
           f"current recipe {final[0]:.1f})")
     return {
         "task": task,
-        "environment": environment(),
+        "method": method,
+        "environment": environment_at_start,
         "episode_budget": baseline.episode_budget,
         "space": SPACE,
         "transferred_from": transfer_from,
@@ -120,6 +135,8 @@ def main() -> None:
                                                  "settings, at the task's episode budget, scored on validation "
                                                  "episodes only.")
     parser.add_argument("tasks", nargs="+", choices=sorted(RECIPES))
+    parser.add_argument("--method", choices=["ga", "random-search"], default="ga",
+                        help="random-search tries every population size and episode count of the space instead")
     parser.add_argument("--candidates", type=int, default=16, help="random configurations besides the recipe")
     parser.add_argument("--transfer-from", nargs="*", default=[], choices=sorted(RECIPES),
                         help="also try the configuration selected for these tasks, at this task's budget")
@@ -131,11 +148,12 @@ def main() -> None:
     args = parser.parse_args()
     seeds = list(range(args.first_seed, args.first_seed + args.screening_runs + args.confirmation_runs))
     for task in args.tasks:
-        report = tune(task, args.candidates, args.transfer_from, seeds[:args.screening_runs],
+        report = tune(task, args.method, args.candidates, args.transfer_from, seeds[:args.screening_runs],
                       seeds[args.screening_runs:], args.finalists, args.workers)
+        output = OUTPUT / (f"{task}.json" if args.method == "ga" else f"{task}-{args.method}.json")
         OUTPUT.mkdir(parents=True, exist_ok=True)
-        (OUTPUT / f"{task}.json").write_text(json.dumps(report, indent=1))
-        print(f"wrote {(OUTPUT / f'{task}.json').relative_to(ROOT)}\n")
+        output.write_text(json.dumps(report, indent=1))
+        print(f"wrote {output.relative_to(ROOT)}\n")
 
 
 if __name__ == "__main__":
