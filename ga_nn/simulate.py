@@ -28,21 +28,17 @@ class Trajectory:
 
 
 StepObserver = Callable[[physics.State, np.ndarray, np.ndarray, np.ndarray, np.ndarray], None]
+Policy = Callable[[np.ndarray], np.ndarray]
 
 
-def rollout(
+def simulate(
     task: Task,
-    network: MLP,
-    population: np.ndarray,
+    policy: Policy,
     episodes: Episodes,
+    batch_size: int = 1,
     observer: StepObserver | None = None,
 ) -> np.ndarray:
-    population = np.atleast_2d(population)
-    if network.layer_sizes[0] != task.observation_size:
-        raise ValueError(f"task {task.name!r} has {task.observation_size} observations but the network "
-                         f"expects {network.layer_sizes[0]} inputs")
-    layers = network.population_layers(population)
-    shape = (len(population), len(episodes))
+    shape = (batch_size, len(episodes))
     state = tuple(np.broadcast_to(value, shape).copy() for value in episodes.initial_state)
     alive = np.ones(shape, dtype=bool)
     returns = np.zeros(shape)
@@ -51,7 +47,7 @@ def rollout(
         target = episodes.targets[:, t]
         noise = None if episodes.sensor_noise is None else episodes.sensor_noise[:, t]
         observation = tasks.observe(task, state, target, noise)
-        force = tasks.action_force(task, network.forward(layers, observation)[..., 0])
+        force = tasks.action_force(task, policy(observation))
         push = episodes.pushes[:, t]
         state = physics.step(state, force + push, episodes.physics, task.integrator)
         reward = tasks.reward(task, state, target)
@@ -64,7 +60,30 @@ def rollout(
     return returns
 
 
-def record(task: Task, network: MLP, genome: np.ndarray, seed: int) -> Trajectory:
+def check_network_fits(task: Task, network: MLP) -> None:
+    if network.layer_sizes[0] != task.observation_size:
+        raise ValueError(f"task {task.name!r} has {task.observation_size} observations but the network "
+                         f"expects {network.layer_sizes[0]} inputs")
+
+
+def network_policy(network: MLP, population: np.ndarray) -> Policy:
+    layers = network.population_layers(population)
+    return lambda observation: network.forward(layers, observation)[..., 0]
+
+
+def rollout(
+    task: Task,
+    network: MLP,
+    population: np.ndarray,
+    episodes: Episodes,
+    observer: StepObserver | None = None,
+) -> np.ndarray:
+    population = np.atleast_2d(population)
+    check_network_fits(task, network)
+    return simulate(task, network_policy(network, population), episodes, len(population), observer)
+
+
+def record_policy(task: Task, policy: Policy, seed: int) -> Trajectory:
     episodes = tasks.make_episodes(task, [seed])
     log: dict[str, list[float]] = {key: [] for key in ("x", "theta", "target", "force", "push", "reward")}
 
@@ -73,9 +92,14 @@ def record(task: Task, network: MLP, genome: np.ndarray, seed: int) -> Trajector
                            ("force", force), ("push", push), ("reward", reward)):
             log[key].append(float(np.ravel(value)[0]))
 
-    rollout(task, network, genome, episodes, remember)
+    simulate(task, policy, episodes, observer=remember)
     pole_half_length = float(np.ravel(episodes.physics.pole_half_length)[0])
     return Trajectory(**{key: np.array(values) for key, values in log.items()}, pole_half_length=pole_half_length)
+
+
+def record(task: Task, network: MLP, genome: np.ndarray, seed: int) -> Trajectory:
+    check_network_fits(task, network)
+    return record_policy(task, network_policy(network, np.atleast_2d(genome)), seed)
 
 
 class Evaluator:
