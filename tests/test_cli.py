@@ -16,7 +16,7 @@ def train_small(tmp_path, task="balance", extra=()):
     return model
 
 
-def test_train_then_play_with_gymnasium_check_and_gif(tmp_path, capsys):
+def test_train_then_play_in_gymnasium_and_mujoco_and_save_a_gif(tmp_path, capsys):
     model = train_small(tmp_path)
     assert (tmp_path / "fitness.png").exists()
     controller = load_controller(model)
@@ -24,7 +24,7 @@ def test_train_then_play_with_gymnasium_check_and_gif(tmp_path, capsys):
     assert controller.task.max_steps == 60
 
     gif = tmp_path / "episode.gif"
-    assert cli.main(["play", str(model), "--episodes", "3", "--gymnasium", "--mujoco", "--gif", str(gif)]) == 0
+    assert cli.main(["play", str(model), "--test-episodes", "3", "--gymnasium", "--mujoco", "--gif", str(gif)]) == 0
     out = capsys.readouterr().out
     assert "3 test episodes" in out and "Gymnasium CartPole-v1" in out and "MuJoCo" in out
     assert gif.stat().st_size > 0
@@ -32,14 +32,18 @@ def test_train_then_play_with_gymnasium_check_and_gif(tmp_path, capsys):
 
 def test_play_with_robustness_options(tmp_path, capsys):
     model = train_small(tmp_path, "setpoint")
-    assert cli.main(["play", str(model), "--episodes", "2", "--push-probability", "0.05",
+    assert cli.main(["play", str(model), "--test-episodes", "2"]) == 0
+    nominal = capsys.readouterr().out
+    assert cli.main(["play", str(model), "--test-episodes", "2", "--push-probability", "0.05",
                       "--randomize-physics", "--observation-noise", "0.05"]) == 0
-    assert "setpoint: 2 test episodes" in capsys.readouterr().out
+    perturbed = capsys.readouterr().out
+    assert "setpoint: 2 test episodes" in perturbed
+    assert perturbed != nominal
 
 
-def test_gymnasium_check_refuses_other_tasks(tmp_path, capsys):
+def test_gymnasium_replay_refuses_other_tasks(tmp_path, capsys):
     model = train_small(tmp_path, "swingup")
-    assert cli.main(["play", str(model), "--episodes", "1", "--gymnasium"]) == 2
+    assert cli.main(["play", str(model), "--test-episodes", "1", "--gymnasium"]) == 2
 
 
 def test_linear_controller_and_mutation_only(tmp_path):

@@ -8,8 +8,7 @@ from ga_nn import physics, reference, tasks
 from ga_nn.network import MLP
 from ga_nn.physics import Physics
 from ga_nn.simulate import Evaluator
-from ga_nn.tasks import TASKS
-from ga_nn.train import evaluation_seeds
+from ga_nn.tasks import TASKS, evaluation_seeds
 
 
 def finite_difference_jacobian(function, point: np.ndarray, step: float = 1e-6) -> np.ndarray:

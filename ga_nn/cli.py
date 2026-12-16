@@ -1,20 +1,19 @@
 import argparse
+import dataclasses
 import sys
 from pathlib import Path
 
 import numpy as np
 
 from . import benchmark
-from .ga import GAConfig, GenerationStats
+from .ga import CROSSOVERS, GenerationStats
 from .gymnasium_replay import ENV_ID, gymnasium_returns, is_cartpole_v1
 from .model import Controller, load_controller, save_controller
 from .mujoco_replay import mujoco_returns
 from .network import ACTIVATIONS
 from .simulate import Evaluator
-from .tasks import TASKS, Task
-from .train import METHODS, RECIPES, TrainConfig, evaluation_seeds, train
-
-CROSSOVERS = ("neuron", "gene", "none")
+from .tasks import TASKS, Task, evaluation_seeds
+from .train import METHODS, RECIPES, TrainConfig, train
 
 EXAMPLES = """examples:
   python -m ga_nn train --task balance --seed 0
@@ -32,21 +31,23 @@ def task_with_variations(task: Task, args: argparse.Namespace) -> Task:
         max_steps=args.max_steps,
         push_probability=args.push_probability,
         push_force=args.push_force,
-        randomize_physics=args.randomize_physics or None,
+        randomize_physics=args.randomize_physics,
         observation_noise=args.observation_noise,
     )
 
 
-def ga_config(args: argparse.Namespace, population: int, crossover: str) -> GAConfig:
-    return GAConfig(
-        population_size=population,
-        elite_count=args.elite,
-        tournament_size=args.tournament,
-        crossover_rate=0.0 if crossover == "none" else args.crossover_rate,
-        mutation_rate=args.mutation_rate,
-        mutation_sigma=args.mutation_sigma,
-        crossover="group" if crossover == "neuron" else "gene",
-    )
+GA_OPTIONS = {
+    "population": "population_size",
+    "elite": "elite_count",
+    "tournament": "tournament_size",
+    "crossover_rate": "crossover_rate",
+    "mutation_rate": "mutation_rate",
+    "mutation_sigma": "mutation_sigma",
+}
+
+
+def given(args: argparse.Namespace, names: dict[str, str]) -> dict:
+    return {field: getattr(args, name) for name, field in names.items() if getattr(args, name) is not None}
 
 
 def train_config(args: argparse.Namespace, method: str, crossover: str, seed: int | None) -> TrainConfig:
@@ -55,12 +56,12 @@ def train_config(args: argparse.Namespace, method: str, crossover: str, seed: in
         task=task_with_variations(TASKS[args.task], args),
         hidden=tuple(recipe.hidden if args.hidden is None else args.hidden),
         activation=args.activation,
-        ga=ga_config(args, args.population or recipe.population, crossover),
+        ga=dataclasses.replace(recipe.ga, crossover=crossover, **given(args, GA_OPTIONS)),
         generations=args.generations or recipe.generations,
         episodes=args.episodes or recipe.episodes,
         validation_episodes=args.validation_episodes,
         method=method,
-        early_stop=not args.no_early_stop,
+        stop_when_solved=args.stop_when_solved,
         seed=seed,
     )
 
@@ -120,7 +121,9 @@ def command_play(args: argparse.Namespace) -> int:
         print("error: --gymnasium only applies to the plain balance task", file=sys.stderr)
         return 2
 
-    seeds = evaluation_seeds("test", args.episodes)
+    seeds = evaluation_seeds("test", args.test_episodes)
+    if args.gif and not 0 <= args.gif_episode < len(seeds):
+        raise ValueError(f"--gif-episode must be in [0, {len(seeds)})")
     returns = Evaluator(task, controller.network).returns(controller.genome, seeds)[0]
     print(f"{task.name}: {len(returns)} test episodes, mean return {returns.mean():.1f} ± {returns.std():.1f} "
           f"(min {returns.min():.1f}, max {returns.max():.1f}; solved score {task.solved_score:.0f})")
@@ -178,8 +181,9 @@ def add_variation_options(parser: argparse.ArgumentParser) -> None:
     group = parser.add_argument_group("task variations (default: as trained, or the task preset)")
     group.add_argument("--max-steps", type=positive_int, help="episode length in steps of 0.02 s")
     group.add_argument("--push-probability", type=float, help="chance per step of a random push on the cart")
-    group.add_argument("--push-force", type=float, help="push strength in newtons (a push lasts one step)")
-    group.add_argument("--randomize-physics", action="store_true",
+    group.add_argument("--push-force", type=float,
+                       help="largest push in newtons; each push lasts one step and has a random size and direction")
+    group.add_argument("--randomize-physics", action=argparse.BooleanOptionalAction,
                        help="random pole length, pole mass and cart mass in every episode")
     group.add_argument("--observation-noise", type=float,
                        help="sensor noise std, relative to each signal's typical range")
@@ -194,14 +198,15 @@ def add_training_options(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--hidden", type=positive_int, nargs="*",
                        help="hidden layer sizes; give the flag alone for a linear controller")
     group.add_argument("--activation", choices=sorted(ACTIVATIONS), default="tanh")
-    group.add_argument("--elite", type=int, default=2, help="genomes copied unchanged (default 2)")
-    group.add_argument("--tournament", type=positive_int, default=3, help="tournament size (default 3)")
-    group.add_argument("--crossover-rate", type=float, default=0.7, help="default 0.7")
-    group.add_argument("--mutation-rate", type=float, default=0.1, help="per-gene probability (default 0.1)")
-    group.add_argument("--mutation-sigma", type=float, default=0.2, help="Gaussian mutation std (default 0.2)")
+    group.add_argument("--elite", type=int, help="genomes copied unchanged")
+    group.add_argument("--tournament", type=positive_int, help="tournament size")
+    group.add_argument("--crossover-rate", type=float, help="probability that two parents are recombined")
+    group.add_argument("--mutation-rate", type=float, help="probability that a gene is mutated")
+    group.add_argument("--mutation-sigma", type=float, help="standard deviation of a mutation")
     group.add_argument("--validation-episodes", type=positive_int, default=100)
     group.add_argument("--test-episodes", type=positive_int, default=100)
-    group.add_argument("--no-early-stop", action="store_true", help="always run every generation")
+    group.add_argument("--stop-when-solved", action="store_true",
+                       help="stop as soon as a network reaches the solved score on the validation episodes")
     add_variation_options(parser)
 
 
@@ -225,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     play_parser = commands.add_parser("play", help="score, animate or interact with a saved controller")
     play_parser.add_argument("model", type=Path)
-    play_parser.add_argument("--episodes", type=positive_int, default=100, help="test episodes to score")
+    play_parser.add_argument("--test-episodes", type=positive_int, default=100, help="test episodes to score")
     play_parser.add_argument("--gymnasium", action="store_true",
                              help="also score on Gymnasium's CartPole-v1 (balance only)")
     play_parser.add_argument("--mujoco", action="store_true", help="also score with MuJoCo computing the physics")

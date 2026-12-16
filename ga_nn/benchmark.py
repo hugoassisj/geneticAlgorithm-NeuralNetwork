@@ -3,6 +3,9 @@ import functools
 import itertools
 import json
 import math
+import platform
+import subprocess
+import sys
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
@@ -13,7 +16,8 @@ import numpy as np
 from . import gymnasium_replay, mujoco_replay
 from .model import Controller, save_controller
 from .simulate import Evaluator
-from .train import TrainConfig, evaluation_seeds, train
+from .tasks import evaluation_seeds
+from .train import TrainConfig, train
 
 Job = tuple[str, TrainConfig, int, Path | None]
 
@@ -33,6 +37,8 @@ class RunRecord:
     gymnasium_score: float | None = None
     mujoco_score: float | None = None
     mujoco_solved: bool | None = None
+    generations_to_solve: int | None = None
+    episodes_to_solve: int | None = None
     best_history: tuple[float, ...] = ()
     mean_history: tuple[float, ...] = ()
 
@@ -73,6 +79,8 @@ def run_once(job: Job) -> RunRecord:
         gymnasium_score=None if gymnasium_score is None else round(gymnasium_score, 2),
         mujoco_score=None if mujoco_score is None else round(mujoco_score, 2),
         mujoco_solved=None if mujoco_score is None else mujoco_score >= task.solved_score,
+        generations_to_solve=result.generations_to_solve,
+        episodes_to_solve=result.episodes_to_solve,
         best_history=tuple(round(stats.best, 2) for stats in result.history),
         mean_history=tuple(round(stats.mean, 2) for stats in result.history),
     )
@@ -98,12 +106,12 @@ def run_benchmark(
         for seed in range(first_seed, first_seed + runs)
         for name, config in variants.items()
     ]
-    report = progress or (lambda message: None)
+    announce = progress or (lambda message: None)
 
     def collect(outcomes) -> list[RunRecord]:
         records = []
         for record in outcomes:
-            report(describe(record))
+            announce(describe(record))
             records.append(record)
         return records
 
@@ -117,9 +125,9 @@ def wilson_interval(successes: int, trials: int, z: float = 1.96) -> tuple[float
     if trials == 0:
         return (0.0, 1.0)
     p = successes / trials
-    centre = (p + z * z / (2 * trials)) / (1 + z * z / trials)
+    center = (p + z * z / (2 * trials)) / (1 + z * z / trials)
     half_width = z * math.sqrt(p * (1 - p) / trials + z * z / (4 * trials * trials)) / (1 + z * z / trials)
-    return (max(0.0, centre - half_width), min(1.0, centre + half_width))
+    return (max(0.0, center - half_width), min(1.0, center + half_width))
 
 
 def interquartile_mean(values: Sequence[float], axis: int = -1) -> np.ndarray:
@@ -153,6 +161,7 @@ class Summary:
     iqm: float
     iqm_interval: tuple[float, float]
     quartiles: tuple[float, float]
+    solved_on_validation: int
     median_episodes_to_solve: float | None
     median_seconds: float
     median_gymnasium: float | None
@@ -182,7 +191,8 @@ def summarize(records: Sequence[RunRecord]) -> list[Summary]:
             iqm=float(interquartile_mean(scores)),
             iqm_interval=bootstrap_interval(scores, interquartile_mean),
             quartiles=(float(first_quartile), float(third_quartile)),
-            median_episodes_to_solve=median_or_none([record.episodes_simulated for record in solved]),
+            solved_on_validation=sum(record.episodes_to_solve is not None for record in group),
+            median_episodes_to_solve=median_or_none([r.episodes_to_solve for r in group if r.episodes_to_solve]),
             median_seconds=float(np.median([record.seconds for record in group])),
             median_gymnasium=median_or_none([r.gymnasium_score for r in group if r.gymnasium_score is not None]),
             mujoco_solved=sum(bool(record.mujoco_solved) for record in mujoco) if mujoco else None,
@@ -199,8 +209,8 @@ def markdown_table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
 def format_table(summaries: Sequence[Summary]) -> str:
     show_mujoco = any(summary.median_mujoco is not None for summary in summaries)
     show_gymnasium = any(summary.median_gymnasium is not None for summary in summaries)
-    header = ["variant", "solved", "success 95% CI", "median test score [95% CI]", "IQM [95% CI]", "IQR",
-              "median episodes to solve", "median time"]
+    header = ["variant", "solved", "success 95 % CI", "median test score [95 % CI]", "IQM [95 % CI]",
+              "quartiles", "median episodes until solved on validation", "median time"]
     if show_mujoco:
         header += ["solved in MuJoCo", "median MuJoCo score"]
     if show_gymnasium:
@@ -218,27 +228,37 @@ def format_table(summaries: Sequence[Summary]) -> str:
             f"{s.median_test:.1f} [{s.median_interval[0]:.1f}, {s.median_interval[1]:.1f}]",
             f"{s.iqm:.1f} [{s.iqm_interval[0]:.1f}, {s.iqm_interval[1]:.1f}]",
             f"{s.quartiles[0]:.1f}–{s.quartiles[1]:.1f}",
-            number(s.median_episodes_to_solve, "{:,.0f}"),
+            f"{number(s.median_episodes_to_solve, '{:,.0f}')} ({s.solved_on_validation}/{s.runs} runs)",
             f"{s.median_seconds:.0f} s",
         ]
         if show_mujoco:
-            row += [f"{s.mujoco_solved}/{s.runs}", number(s.median_mujoco)]
+            row += ["—" if s.mujoco_solved is None else f"{s.mujoco_solved}/{s.runs}", number(s.median_mujoco)]
         if show_gymnasium:
             row.append(number(s.median_gymnasium))
         rows.append(row)
     return markdown_table(header, rows)
 
 
+EXACT_SIGN_FLIP_LIMIT = 20
+
+
+def all_signed_sums(differences: np.ndarray) -> np.ndarray:
+    sums = np.zeros(1)
+    for difference in differences:
+        sums = np.concatenate([sums + difference, sums - difference])
+    return sums
+
+
 def sign_flip_p_value(differences: Sequence[float], resamples: int = 100_000, seed: int = 0) -> float:
     differences = np.asarray(differences, dtype=float)
     count = len(differences)
-    if count <= 20:
-        patterns = np.arange(2**count)[:, None] >> np.arange(count) & 1
-    else:
-        patterns = np.random.default_rng(seed).integers(0, 2, size=(resamples, count))
-    flipped_means = np.abs((1 - 2 * patterns) @ differences) / count
-    observed = abs(differences.mean())
-    return float(np.mean(flipped_means >= observed - 1e-9 * max(1.0, observed)))
+    observed = abs(differences.sum())
+    tolerance = 1e-9 * max(1.0, observed)
+    if count <= EXACT_SIGN_FLIP_LIMIT:
+        return float(np.mean(np.abs(all_signed_sums(differences)) >= observed - tolerance))
+    signs = 1 - 2 * np.random.default_rng(seed).integers(0, 2, size=(resamples, count), dtype=np.int8)
+    hits = int(np.sum(np.abs(signs @ differences) >= observed - tolerance))
+    return (hits + 1) / (resamples + 1)
 
 
 def sign_flip_power(effect: float, pairs: int, alpha: float = 0.05, datasets: int = 2000, patterns: int = 4000,
@@ -255,6 +275,8 @@ def sign_flip_power(effect: float, pairs: int, alpha: float = 0.05, datasets: in
 @functools.cache
 def detectable_effect(pairs: int, power: float = 0.8, alpha: float = 0.05) -> float:
     low, high = 0.0, 4.0
+    if pairs < 2 or sign_flip_power(high, pairs, alpha) < power:
+        return math.inf
     for _ in range(12):
         middle = (low + high) / 2
         if sign_flip_power(middle, pairs, alpha) >= power:
@@ -312,6 +334,7 @@ def compare(first: str, second: str, pairs: Sequence[tuple[RunRecord, RunRecord]
     first_scores = [a.test_score for a, _ in pairs]
     second_scores = [b.test_score for _, b in pairs]
     differences = np.subtract(first_scores, second_scores)
+    spread = float(np.std(differences, ddof=1)) if len(differences) > 1 else math.inf
     only_first = sum(a.solved and not b.solved for a, b in pairs)
     only_second = sum(b.solved and not a.solved for a, b in pairs)
     return Comparison(
@@ -321,7 +344,7 @@ def compare(first: str, second: str, pairs: Sequence[tuple[RunRecord, RunRecord]
         mean_difference=float(differences.mean()),
         difference_interval=bootstrap_mean_interval(differences),
         a12=vargha_delaney_a12(first_scores, second_scores),
-        detectable_difference=detectable_effect(len(pairs)) * float(np.std(differences, ddof=1)),
+        detectable_difference=detectable_effect(len(pairs)) * spread,
         score_p_value=sign_flip_p_value(differences),
         only_first_solved=only_first,
         only_second_solved=only_second,
@@ -344,8 +367,8 @@ def paired_comparisons(records: Sequence[RunRecord]) -> list[Comparison]:
 
 
 def format_comparisons(comparisons: Sequence[Comparison]) -> str:
-    header = ["comparison", "paired runs", "mean test-score difference [95% CI]",
-              "difference detectable at 80% power", "A12", "p (sign-flip test) [Holm]",
+    header = ["comparison", "paired runs", "mean test-score difference [95 % CI]",
+              "difference detectable at 80 % power", "A12", "p (sign-flip test) [Holm]",
               "solved by only the first / second", "p (McNemar test) [Holm]"]
     rows = [[f"{c.first} vs {c.second}",
              str(c.pairs),
@@ -379,23 +402,42 @@ def load_records(path: Path) -> list[RunRecord]:
             for run in runs]
 
 
+def code_version() -> str | None:
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+                                cwd=Path(__file__).parent).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True,
+                               text=True, check=True, cwd=Path(__file__).parent).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return commit + ("-modified" if dirty else "")
+
+
+def environment() -> dict:
+    from importlib.metadata import PackageNotFoundError, version
+
+    packages = {}
+    for name in ("numpy", "gymnasium", "mujoco"):
+        try:
+            packages[name] = version(name)
+        except PackageNotFoundError:
+            packages[name] = None
+    return {"code_version": code_version(), "python": sys.version.split()[0], "platform": platform.platform(),
+            "processor": platform.processor() or platform.machine(), **packages}
+
+
+def config_as_dict(config: TrainConfig) -> dict:
+    fields = {field.name: getattr(config, field.name) for field in dataclasses.fields(config) if field.name != "seed"}
+    return {**fields, "task": json.loads(config.task.to_json()), "hidden": list(config.hidden),
+            "ga": dataclasses.asdict(config.ga)}
+
+
 def save_records(path: Path, records: Sequence[RunRecord], variants: dict[str, TrainConfig]) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "variants": {
-            name: {
-                "task": json.loads(config.task.to_json()),
-                "hidden": list(config.hidden),
-                "activation": config.activation,
-                "ga": dataclasses.asdict(config.ga),
-                "generations": config.generations,
-                "episodes": config.episodes,
-                "validation_episodes": config.validation_episodes,
-                "method": config.method,
-            }
-            for name, config in variants.items()
-        },
+        "environment": environment(),
+        "variants": {name: config_as_dict(config) for name, config in variants.items()},
         "runs": [dataclasses.asdict(record) for record in records],
     }
     path.write_text(json.dumps(payload, indent=1))

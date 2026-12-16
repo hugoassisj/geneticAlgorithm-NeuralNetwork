@@ -13,6 +13,7 @@ from .physics import Physics, State
 GYMNASIUM_ANGLE_LIMIT = 12 * 2 * math.pi / 360
 TARGET_TOLERANCE = 0.25
 SPIN_TOLERANCE = 2.0
+SMALLEST_PUSH_FRACTION = 0.5
 
 FEATURE_SCALES = {
     "x": physics.TRACK_LIMIT,
@@ -29,6 +30,22 @@ RANDOMIZED_SCALE_RANGES = {
     "pole_mass": (0.5, 1.5),
     "pole_half_length": (0.6, 1.4),
 }
+
+
+TRAINING_SEEDS_END = 1_000_000_000
+VALIDATION_SEEDS_START = TRAINING_SEEDS_END
+TEST_SEEDS_START = 3_000_000_000
+
+
+def training_seeds(rng: np.random.Generator, count: int) -> np.ndarray:
+    return rng.integers(0, TRAINING_SEEDS_END, size=count)
+
+
+def evaluation_seeds(split: str, count: int) -> list[int]:
+    starts = {"validation": VALIDATION_SEEDS_START, "test": TEST_SEEDS_START}
+    if split not in starts:
+        raise ValueError(f"split must be 'validation' or 'test', got {split!r}")
+    return list(range(starts[split], starts[split] + count))
 
 
 class RandomStream(IntEnum):
@@ -145,7 +162,7 @@ def push_schedule(task: Task, seed: int) -> np.ndarray:
     rng = random_stream(seed, RandomStream.PUSHES)
     happens = rng.random(task.max_steps) < task.push_probability
     direction = rng.choice([-1.0, 1.0], size=task.max_steps)
-    strength = rng.uniform(0.5, 1.0, size=task.max_steps) * task.push_force
+    strength = rng.uniform(SMALLEST_PUSH_FRACTION, 1.0, size=task.max_steps) * task.push_force
     return happens * direction * strength
 
 

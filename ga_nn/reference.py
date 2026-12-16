@@ -9,8 +9,7 @@ import numpy as np
 from . import physics, tasks
 from .physics import Physics
 from .simulate import Policy, Trajectory, record_policy, simulate
-from .tasks import Task
-from .train import evaluation_seeds
+from .tasks import Task, evaluation_seeds
 
 BRYSON_LIMITS = (
     physics.TRACK_LIMIT,

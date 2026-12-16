@@ -16,8 +16,8 @@ from ga_nn.mujoco_replay import MuJoCoCartPole
 from ga_nn.physics import Physics
 from ga_nn.render import save_animation, save_animation_grid
 from ga_nn.simulate import Evaluator
-from ga_nn.tasks import TASKS
-from ga_nn.train import TrainingRun, evaluation_seeds
+from ga_nn.tasks import TASKS, evaluation_seeds
+from ga_nn.train import TrainingRun
 
 ROOT = Path(__file__).resolve().parents[1]
 FIGURES = ROOT / "docs" / "figures"
@@ -374,10 +374,10 @@ class SnapshotRun(TrainingRun):
         self.wanted = set(generations)
         self.snapshots: dict[int, np.ndarray] = {}
 
-    def should_stop(self, stats, best_genome: np.ndarray) -> bool:
+    def after_generation(self, stats, ranked_population: np.ndarray) -> bool:
         if stats.generation in self.wanted:
-            self.snapshots[stats.generation] = best_genome.copy()
-        return super().should_stop(stats, best_genome)
+            self.snapshots[stats.generation] = ranked_population[0].copy()
+        return super().after_generation(stats, ranked_population)
 
 
 def figure_evolution(results: dict) -> None:
