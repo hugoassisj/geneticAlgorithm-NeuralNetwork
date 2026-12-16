@@ -4,9 +4,11 @@ from pathlib import Path
 
 import numpy as np
 
-from . import benchmark, gym_check
+from . import benchmark
 from .ga import GAConfig, GenerationStats
+from .gymnasium_replay import ENV_ID, gymnasium_returns, is_cartpole_v1
 from .model import Controller, load_controller, save_controller
+from .mujoco_replay import mujoco_returns
 from .network import ACTIVATIONS
 from .simulate import Evaluator
 from .tasks import TASKS, Task
@@ -21,6 +23,7 @@ EXAMPLES = """examples:
   python -m ga_nn play models/setpoint.npz --interactive
   python -m ga_nn play models/balance.npz --push-probability 0.02
   python -m ga_nn benchmark --task balance --runs 20
+  python -m ga_nn summarize results/main/swingup.json
 """
 
 
@@ -113,7 +116,7 @@ def command_play(args: argparse.Namespace) -> int:
 
         InteractiveSession(controller, push_force=task.push_force).show()
         return 0
-    if args.gymnasium and not gym_check.is_cartpole_v1(task):
+    if args.gymnasium and not is_cartpole_v1(task):
         print("error: --gymnasium only applies to the plain balance task", file=sys.stderr)
         return 2
 
@@ -122,11 +125,9 @@ def command_play(args: argparse.Namespace) -> int:
     print(f"{task.name}: {len(returns)} test episodes, mean return {returns.mean():.1f} ± {returns.std():.1f} "
           f"(min {returns.min():.1f}, max {returns.max():.1f}; solved score {task.solved_score:.0f})")
     if args.gymnasium:
-        gymnasium = gym_check.gymnasium_returns(controller.network, controller.genome, seeds, task.max_steps)
-        print(f"Gymnasium {gym_check.ENV_ID}: mean return {np.mean(gymnasium):.1f} over {len(gymnasium)} episodes")
+        gymnasium = gymnasium_returns(controller.network, controller.genome, seeds, task.max_steps)
+        print(f"Gymnasium {ENV_ID}: mean return {np.mean(gymnasium):.1f} over {len(gymnasium)} episodes")
     if args.mujoco:
-        from .mujoco_check import mujoco_returns
-
         mujoco = mujoco_returns(task, controller.network, controller.genome, seeds)
         print(f"MuJoCo physics: mean return {mujoco.mean():.1f} ± {mujoco.std():.1f} over {len(mujoco)} episodes")
     if args.gif:
@@ -151,10 +152,18 @@ def command_benchmark(args: argparse.Namespace) -> int:
     records = benchmark.run_benchmark(variants, args.runs, args.test_episodes, args.workers, args.first_seed,
                                       models_dir=args.save_models)
     print()
-    print(benchmark.format_table(benchmark.summarize(records)))
+    print(benchmark.report(records))
     output = args.output or Path("results") / f"{args.task}.json"
     benchmark.save_records(output, records, variants)
     print(f"\nRaw results saved to {output}")
+    return 0
+
+
+def command_summarize(args: argparse.Namespace) -> int:
+    for path in args.results:
+        print(f"{path}\n")
+        print(benchmark.report(benchmark.load_records(path)))
+        print()
     return 0
 
 
@@ -238,6 +247,10 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark_parser.add_argument("--output", type=Path, help="default: results/<task>.json")
     benchmark_parser.add_argument("--save-models", type=Path, help="save every run's controller in this directory")
     benchmark_parser.set_defaults(run=command_benchmark)
+
+    summarize_parser = commands.add_parser("summarize", help="statistics and paired tests of saved benchmark results")
+    summarize_parser.add_argument("results", nargs="+", type=Path, help="results/<task>.json files")
+    summarize_parser.set_defaults(run=command_summarize)
     return parser
 
 

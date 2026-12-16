@@ -55,6 +55,8 @@ def test_benchmark_command(tmp_path, capsys):
     assert code == 0
     assert output.exists()
     assert "| ga:neuron |" in capsys.readouterr().out
+    assert cli.main(["summarize", str(output)]) == 0
+    assert "| ga:neuron vs random-search |" in capsys.readouterr().out
 
 
 def test_invalid_settings_exit_with_an_error(tmp_path, capsys):
