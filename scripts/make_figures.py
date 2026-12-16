@@ -26,7 +26,7 @@ MAIN = RESULTS / "main"
 PERTURBED_TRAINING = RESULTS / "perturbed-training"
 MODELS = ROOT / "models"
 ROBUSTNESS = RESULTS / "robustness.json"
-SENSITIVITY = RESULTS / "sensitivity"
+TUNING = RESULTS / "tuning"
 
 INK, SECONDARY_INK, GRID = "#191919", "#666666", "#e6e6e6"
 SERIES = ["#257de0", "#f47230", "#00b894"]
@@ -179,8 +179,8 @@ def figure_fitness(results: dict) -> None:
     fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.1))
     fig.subplots_adjust(wspace=0.3)
     caption(fig, "Median (line) and interquartile range (band) over independent runs of the best fitness per "
-            "generation, on that generation's training episodes. Runs that stopped early keep their last value. "
-            "Dashed: solved threshold.", -0.06)
+            "generation, on that generation's training episodes, which change every generation. Dashed: solved "
+            "threshold.", -0.06)
     save(fig, "fitness_curves.png")
 
 
@@ -206,10 +206,6 @@ def figure_test_scores(results: dict) -> None:
     save(fig, "test_scores.png")
 
 
-def stopped_early(run: dict, results: dict, task: str) -> bool:
-    return run["generations"] < results[task]["variants"][run["variant"]]["generations"]
-
-
 def figure_runtime(results: dict) -> None:
     tasks = [task for task in TASK_ORDER if task in results and task != "balance"]
     fig, axes = plt.subplots(1, len(tasks), figsize=(3.6 * len(tasks), 3.3), squeeze=False)
@@ -219,7 +215,7 @@ def figure_runtime(results: dict) -> None:
             runs = runs_of(results, task, variant)
             if not runs:
                 continue
-            reached = np.sort([run["episodes_simulated"] for run in runs if stopped_early(run, results, task)])
+            reached = np.sort([run["episodes_to_solve"] for run in runs if run["episodes_to_solve"] is not None])
             fractions = np.arange(1, len(reached) + 1) / len(runs)
             ax.step(np.concatenate([[0], reached, [budget]]),
                     np.concatenate([[0], fractions, [fractions[-1] if len(fractions) else 0]]),
@@ -233,7 +229,7 @@ def figure_runtime(results: dict) -> None:
     fig.subplots_adjust(wspace=0.3)
     caption(fig, "Run-time distribution: the fraction of runs whose returned network had reached the solved "
             "threshold on the 100 validation episodes, against the training and validation episodes simulated so far. "
-            "Runs that never did are censored at the end of their budget.", -0.08)
+            "Validation runs at 50 checkpoints per run; runs that never reached it are censored at the budget.", -0.08)
     save(fig, "runtime_distribution.png")
 
 
@@ -287,39 +283,46 @@ def figure_robustness() -> None:
     save(fig, "robustness.png")
 
 
-def sensitivity_runs(name: str) -> list[float]:
-    return [run["test_score"] for run in json.loads((SENSITIVITY / f"{name}.json").read_text())["runs"]]
+def tuning_reports() -> dict:
+    return {task: json.loads((TUNING / f"{task}.json").read_text())
+            for task in TASK_ORDER if (TUNING / f"{task}.json").exists()}
 
 
-def draw_sweep(ax, values: list, names: list[str], xlabel: str, default) -> None:
-    jitter = np.random.default_rng(1)
-    for position, (value, name) in enumerate(zip(values, names, strict=True)):
-        scores = np.array(sensitivity_runs(name))
-        color = SERIES[0] if value == default else BASELINE
-        ax.scatter(position + jitter.uniform(-0.15, 0.15, len(scores)), scores, s=30, color=color,
-                   edgecolor="white", linewidth=1, zorder=3)
-        ax.plot([position - 0.28, position + 0.28], [np.median(scores)] * 2, color=INK, linewidth=2, zorder=4)
-    ax.axhline(TASKS["setpoint"].solved_score, color=SECONDARY_INK, linestyle=(0, (4, 3)), linewidth=1)
-    ax.set_xticks(range(len(values)), [str(value) for value in values])
-    ax.set_xlim(-0.6, len(values) - 0.4)
-    ax.set_xlabel(xlabel)
-    ax.grid(axis="x", visible=False)
-
-
-def figure_sensitivity() -> None:
-    sigmas = [0.05, 0.1, 0.2, 0.4]
-    populations = [50, 100, 200, 400]
-    fig, (left, right) = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True)
-    draw_sweep(left, sigmas, [f"sigma-{sigma}" if sigma != 0.2 else "population-200" for sigma in sigmas],
-               "mutation step size σ (population 200)", 0.2)
-    draw_sweep(right, populations, [f"population-{size}" for size in populations],
-               "population size (generations × population = 60 000)", 200)
-    left.set_ylabel("mean return, 100 test episodes")
-    left.set_title("setpoint", loc="left")
-    caption(fig, "Sensitivity of the GA with neuron crossover on setpoint: one dot per independent run (run seeds "
-            "300–309, shared by all settings), black bar: median, blue: the setting used everywhere else, dashed: "
-            "solved threshold.", -0.1)
-    save(fig, "sensitivity.png")
+def figure_tuning() -> None:
+    reports = tuning_reports()
+    classical = json.loads((TUNING / "classical.json").read_text())
+    jitter = np.random.default_rng(2)
+    fig, axes = plt.subplots(1, len(reports), figsize=(3.9 * len(reports), 3.8), squeeze=False)
+    for ax, (task, report) in zip(axes[0], reports.items(), strict=True):
+        scores: dict[int, list[float]] = {}
+        for run in report["runs"]:
+            scores.setdefault(run["config"], []).append(run["validation_score"])
+        order = sorted(scores, key=lambda index: -np.mean(scores[index]))
+        for position, index in enumerate(order):
+            color = SERIES[0] if index == report["selected"] else SERIES[1] if index == 0 else BASELINE
+            values = np.array(scores[index])
+            ax.scatter(position + jitter.uniform(-0.2, 0.2, len(values)), values, s=18, color=color,
+                       edgecolor="white", linewidth=0.8, zorder=3)
+            ax.plot([position - 0.32, position + 0.32], [values.mean()] * 2, color=INK, linewidth=1.6, zorder=4)
+        ax.axhline(classical[task]["validation_score"], color=INK, linestyle=(0, (1, 2)), linewidth=1.2)
+        ax.set_xticks([])
+        ax.set_xlim(-0.8, len(order) - 0.2)
+        ax.set_xlabel(f"{len(order)} configurations, best mean first")
+        ax.set_title(task, loc="left")
+        ax.grid(axis="x", visible=False)
+    axes[0][0].set_ylabel("mean return, 100 validation episodes")
+    legend = [
+        plt.Line2D([], [], marker="o", linestyle="none", color=SERIES[0], label="selected configuration"),
+        plt.Line2D([], [], marker="o", linestyle="none", color=SERIES[1], label="settings before tuning"),
+        plt.Line2D([], [], marker="o", linestyle="none", color=BASELINE, label="other sampled configurations"),
+        plt.Line2D([], [], color=INK, linestyle=(0, (1, 2)), label="classical controller, tuned on validation"),
+    ]
+    fig.legend(handles=legend, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.1))
+    fig.subplots_adjust(wspace=0.28)
+    caption(fig, "Tuning study at each task's fixed episode budget: one dot per training run (run seeds from 1000, "
+                 "disjoint from the benchmark), black bar: mean. Configurations with more dots survived screening. "
+                 "Every score is on validation episodes; test episodes were not used.", -0.06)
+    save(fig, "tuning.png")
 
 
 def representative_run(results: dict, task: str) -> dict:
@@ -355,11 +358,11 @@ def draw_strobe(ax, trajectory, until: int, every: int = 3) -> None:
     ax.axis("off")
 
 
-EVOLUTION_SNAPSHOTS = (0, 50, 200)
+EVOLUTION_FRACTIONS = (0, 0.05, 0.2)
 
 
 class SnapshotRun(TrainingRun):
-    def __init__(self, config, generations: tuple[int, ...]):
+    def __init__(self, config, generations: list[int]):
         super().__init__(config, log=None)
         self.wanted = set(generations)
         self.snapshots: dict[int, np.ndarray] = {}
@@ -373,14 +376,16 @@ class SnapshotRun(TrainingRun):
 def figure_evolution(results: dict) -> None:
     run = representative_run(results, "swingup")
     arguments = cli.build_parser().parse_args(["train", "--task", "swingup"])
-    snapshot_run = SnapshotRun(cli.train_config(arguments, "ga", "neuron", run["seed"]), EVOLUTION_SNAPSHOTS)
+    config = cli.train_config(arguments, "ga", "neuron", run["seed"])
+    snapshots = [round(fraction * config.generations) for fraction in EVOLUTION_FRACTIONS]
+    snapshot_run = SnapshotRun(config, snapshots)
     result = snapshot_run.run()
     saved = load_controller(MODELS / "swingup.npz")
     if not np.array_equal(result.genome, saved.genome):
         raise SystemExit("the re-run did not reproduce models/swingup.npz")
     evaluator = Evaluator(saved.task, saved.network)
-    genomes = [snapshot_run.snapshots[generation] for generation in EVOLUTION_SNAPSHOTS] + [result.genome]
-    titles = [f"best network of generation {generation}" for generation in EVOLUTION_SNAPSHOTS]
+    genomes = [snapshot_run.snapshots[generation] for generation in snapshots] + [result.genome]
+    titles = [f"best network of generation {generation}" for generation in snapshots]
     titles.append(f"returned network, after {result.generations} generations")
     trajectories = [evaluator.trajectory(genome, FIRST_TEST_SEED) for genome in genomes]
     save_animation_grid(trajectories, titles, FIGURES / "evolution.gif", columns=2)
@@ -442,7 +447,7 @@ STEPS = {
     "physics": "integrator accuracy against MuJoCo",
     "results": "fitness curves, test scores and run-time distributions of the main benchmark",
     "robustness": "scores under perturbations, from results/robustness.json",
-    "sensitivity": "mutation step size and population size",
+    "tuning": "validation scores of the tuning study, from results/tuning",
     "models": "copy one representative controller per task from the main benchmark to models/",
     "showcase": "animations, the evolution animation and the still images",
 }
@@ -464,8 +469,8 @@ def main() -> None:
         figure_runtime(results)
     if "robustness" in steps:
         figure_robustness()
-    if "sensitivity" in steps:
-        figure_sensitivity()
+    if "tuning" in steps:
+        figure_tuning()
     if "models" in steps:
         select_models(load_results())
     if "showcase" in steps:
