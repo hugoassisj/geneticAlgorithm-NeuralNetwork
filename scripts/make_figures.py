@@ -383,8 +383,8 @@ def representative_run(results: dict, task: str) -> dict:
 MODELS_README = """# Pre-trained controllers
 
 Each file is the network returned by one run of the main benchmark (`results/main/<task>.json`): among
-the runs of `{variant}` that solved the task, the one whose test score is closest to their median. Scores
-are mean returns over the 100 test episodes.
+the runs of `{variant}` that solved the task, the one whose test score is closest to their median (on a
+tie, the lower seed). Scores are mean returns over the 100 test episodes.
 
 {table}
 
