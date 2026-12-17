@@ -397,13 +397,14 @@ within the first few percent (Figure 5).
 *Figure 5. Best training fitness of each generation, median and interquartile range over the 30 runs of
 each method.*
 
-The difference is qualitative. On 10 test episodes per network, random-search networks on `swingup`
-pass through upright in 97 % of the episodes, but late (median 6.0 s) and while the pole is spinning:
-they end a median of 3.2 turns from where they started and spend 16 % of the second half of the episode
-within 12° of upright. GA networks of all three variants bring the pole up in a median of 1.5 s and keep
-it there for 89 % (`ga:gene`) to 100 % (`ga:none`) of the second half. On `setpoint`, random search
-finds networks that keep the pole up but follow the target loosely: their cart is a median of 0.27 m
-from the target, against 0.01 m for the GA, and 9 % of their episodes end early, against 1 %.
+The difference is qualitative. On 10 test episodes per network (`scripts/analyze_behaviour.py`),
+random-search networks on `swingup` pass through upright in 97 % of the episodes, but late (median 6.0
+s) and while the pole is spinning: they end a median of 3.2 turns from where they started and spend 16 %
+of the second half of the episode within 12° of upright. GA networks of all three variants bring the
+pole up in a median of 1.5 s and keep it there for 89 % (`ga:gene`) to 100 % (`ga:none`) of the second
+half. On `setpoint`, random search finds networks that keep the pole up but follow the target loosely:
+their cart is a median of 0.27 m from the target, against 0.01 m for the GA, and 9 % of their episodes
+end early, against 1 %.
 
 ### 4.3 Crossover adds little and can add failures; whole neurons beat single weights (RQ3)
 
@@ -512,14 +513,14 @@ single scores for the classical controllers.*
 Networks trained without perturbations lose much of their score under conditions they never saw. Sensor
 noise is the most damaging. On `setpoint`, the networks of every GA variant drop the pole after a median
 of 19 steps (0.4 s). They act with very high gain: with the cart at rest on its target, the noise alone
-drives a network's force to the ±10 N limit in 74 to 84 % of the steps (median over the runs of each
-variant), while the force of a random-search network varies by 0.6 N. Nothing in noise-free training
-penalizes such gain, and the precise tracking it buys is what separates 912 from 726. On `balance` the
-IQM of `ga:neuron` falls from 500 to 355 under noise; on `swingup`, randomized physics roughly halves
-the score; on `swingup-setpoint`, noise leaves 186 of 868. The classical controllers tolerate noise
-better (the tuned LQR keeps 675 of its 877 on `setpoint`) but not changed physics on the swing-up tasks
-(413 to 138 on `swingup`, 818 to 395 on `swingup-setpoint`), where energy pumping relies on the nominal
-model.
+drives a network's force to within 5 % of the ±10 N limit in 73 to 83 % of the steps (median over the
+runs of each variant), while the force of a random-search network varies by 0.6 N. Nothing in noise-free
+training penalizes such gain, and the precise tracking it buys is what separates 912 from 726. On
+`balance` the IQM of `ga:neuron` falls from 500 to 355 under noise; on `swingup`, randomized physics
+roughly halves the score; on `swingup-setpoint`, noise leaves 186 of 868. The classical controllers
+tolerate noise better (the tuned LQR keeps 675 of its 877 on `setpoint`) but not changed physics on the
+swing-up tasks (413 to 138 on `swingup`, 818 to 395 on `swingup-setpoint`), where energy pumping relies
+on the nominal model.
 
 Trained with all three perturbations on (E5), `ga:neuron` networks keep their scores under every
 condition. Under all three at once they reach 491.5 on `balance` (the same as the classical
@@ -631,22 +632,24 @@ networks first.
 ## 7. Reproducibility
 
 Everything in this paper can be regenerated from the repository. Each record in `results/` holds every
-run's settings, fitness history, validation score and test score, together with the commit, the platform
-and the versions of Python, NumPy, Gymnasium and MuJoCo; every trained network is saved next to it.
-`scripts/run_experiments.sh` reruns the classical tuning, the tuning study and experiments E1, E3, E4
-and E5; `scripts/make_figures.py` and `scripts/make_diagram.py` redraw the figures from the records.
-The tuning study starts from settings fixed in `scripts/tune.py`, not from the current recipes, so it
-does not depend on its own outcome.
+run's settings, fitness history, validation score and test score, and every trained network is saved
+next to it. The records of E1, E5 and the tuning study also hold the commit, the platform and the
+versions of Python, NumPy, Gymnasium and MuJoCo; the exploratory and confirmatory records hold only the
+runs; commit `82beb05` reproduces them (Section 3). `scripts/run_experiments.sh` reruns the classical
+tuning, the tuning study, experiments E1, E3, E4 and E5 and the behaviour analysis of Section 4;
+`scripts/make_figures.py` and `scripts/make_diagram.py` redraw the figures from the records. The tuning
+study starts from settings fixed in `scripts/tune.py`, not from the current recipes, so it does not
+depend on its own outcome.
 
 All randomness comes from integer seeds, so a run repeats exactly on the same platform. Single runs of
-each record were repeated at the commit stored in it and gave identical scores: the exploratory and
-confirmatory runs at `82beb05` (which also predates the protocol change of Section 3), and the
+each record were repeated at the commit they were made with and gave identical scores: the exploratory
+and confirmatory runs at `82beb05` (which also predates the protocol change of Section 3), and the
 `setpoint` and `swingup` tuning runs at their recorded commits. Records made on different commits are
 combined only where the training code of the variants they hold did not change between those commits.
-Runs of `ga:none` on `swingup-setpoint` that had been started with the settings of the crossover variants
-before its own tuning finished were discarded when that tuning selected other settings, and were made
-again. Runs 110–129 of `ga:neuron` on `swingup-setpoint` were made on three different machines, and
-runs 118–120 and 127–129 of random search on two; scores and networks were identical.
+Runs of `ga:none` on `swingup-setpoint` that had been started with the settings of the crossover
+variants before its own tuning finished were discarded when that tuning selected other settings, and
+were made again. Runs 110–129 of `ga:neuron` on `swingup-setpoint` were made on three different
+machines, and runs 118–120 and 127–129 of random search on two; scores and networks were identical.
 
 The study ran on 41 cloud machines of one kind (4-core x86-64 Linux, Python 3.13, NumPy 2.5,
 Gymnasium 1.4) in about 125 CPU hours. One run takes from a few seconds (`balance`) to about 40 minutes

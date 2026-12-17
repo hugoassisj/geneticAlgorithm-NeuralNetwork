@@ -1,0 +1,103 @@
+{
+ "episodes per network": 10,
+ "upright within (degrees)": 12,
+ "saturated at (N)": 9.5,
+ "swingup": {
+  "ga:neuron": {
+   "episodes reaching upright": 1.0,
+   "median time to upright (s)": 1.54,
+   "upright share of the second half": 0.9513866666666666,
+   "median net turns": 0.5011018135557804
+  },
+  "ga:gene": {
+   "episodes reaching upright": 1.0,
+   "median time to upright (s)": 1.56,
+   "upright share of the second half": 0.8855733333333332,
+   "median net turns": 0.5018124319575266
+  },
+  "ga:none": {
+   "episodes reaching upright": 1.0,
+   "median time to upright (s)": 1.52,
+   "upright share of the second half": 1.0,
+   "median net turns": 0.4998293274323824
+  },
+  "random-search": {
+   "episodes reaching upright": 0.97,
+   "median time to upright (s)": 5.96,
+   "upright share of the second half": 0.15701705758523724,
+   "median net turns": 3.2184683418830082
+  },
+  "classical, tuned": {
+   "episodes reaching upright": 1.0,
+   "median time to upright (s)": 1.58,
+   "upright share of the second half": 1.0,
+   "median net turns": 0.49859220948446326
+  }
+ },
+ "setpoint": {
+  "ga:neuron": {
+   "nominal": {
+    "median distance to target (m)": 0.00985359072562416,
+    "episodes ending early": 0.01,
+    "median episode length (steps)": 1000.0
+   },
+   "noise": {
+    "median distance to target (m)": 0.7903755378015597,
+    "episodes ending early": 0.9966666666666667,
+    "median episode length (steps)": 19.0
+   },
+   "noise at rest on target": {
+    "median share of saturated steps": 0.8331,
+    "median force standard deviation (N)": 9.519701627176808
+   }
+  },
+  "ga:gene": {
+   "nominal": {
+    "median distance to target (m)": 0.00980753576070509,
+    "episodes ending early": 0.01,
+    "median episode length (steps)": 1000.0
+   },
+   "noise": {
+    "median distance to target (m)": 0.7939843349504133,
+    "episodes ending early": 0.9966666666666667,
+    "median episode length (steps)": 19.0
+   },
+   "noise at rest on target": {
+    "median share of saturated steps": 0.7981,
+    "median force standard deviation (N)": 9.436081433543167
+   }
+  },
+  "ga:none": {
+   "nominal": {
+    "median distance to target (m)": 0.011208718282568614,
+    "episodes ending early": 0.006666666666666667,
+    "median episode length (steps)": 1000.0
+   },
+   "noise": {
+    "median distance to target (m)": 0.7839866153266032,
+    "episodes ending early": 0.98,
+    "median episode length (steps)": 20.5
+   },
+   "noise at rest on target": {
+    "median share of saturated steps": 0.7298,
+    "median force standard deviation (N)": 9.215376397669633
+   }
+  },
+  "random-search": {
+   "nominal": {
+    "median distance to target (m)": 0.27449971241001636,
+    "episodes ending early": 0.08666666666666667,
+    "median episode length (steps)": 1000.0
+   },
+   "noise": {
+    "median distance to target (m)": 0.2743361357474028,
+    "episodes ending early": 0.12,
+    "median episode length (steps)": 1000.0
+   },
+   "noise at rest on target": {
+    "median share of saturated steps": 0.0,
+    "median force standard deviation (N)": 0.6205509867302528
+   }
+  }
+ }
+}
