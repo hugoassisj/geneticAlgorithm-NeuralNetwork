@@ -298,13 +298,13 @@ def figure_robustness() -> None:
     columns = 3
     order = [index for column in range(columns) for index in range(column, len(handles), columns)]
     fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="lower center", ncol=columns,
-               bbox_to_anchor=(0.5, 0.9))
-    fig.subplots_adjust(top=0.88, hspace=0.35, wspace=0.22)
+               bbox_to_anchor=(0.5, 0.91))
+    fig.subplots_adjust(top=0.86, bottom=0.08, hspace=0.35, wspace=0.22)
     caption(fig, "Every controller on the same 100 test episodes, without and with perturbations that the nominal "
             "controllers never met in training: random pushes (probability 0.02 per step, 20–40 N), physical "
             "parameters drawn per episode, Gaussian sensor noise of 5 % of each signal's typical magnitude, and all "
             "three together. Circles: median over independent runs, with the interquartile range. Diamonds: the "
-            "deterministic classical controllers.", -0.04)
+            "deterministic classical controllers.", 0.0)
     save(fig, "robustness.png")
 
 
@@ -382,9 +382,9 @@ def representative_run(results: dict, task: str) -> dict:
 
 MODELS_README = """# Pre-trained controllers
 
-Each file is the network returned by one run of the main benchmark (`results/main/<task>.json`): among the
-runs of `{variant}` that solved the task, the one whose test score is closest to their median. Scores are
-mean returns over the 100 test episodes.
+Each file is the network returned by one run of the main benchmark (`results/main/<task>.json`): among
+the runs of `{variant}` that solved the task, the one whose test score is closest to their median. Scores
+are mean returns over the 100 test episodes.
 
 {table}
 
@@ -467,7 +467,6 @@ def perturbed_training_model(task: str) -> Path:
 
 def figure_animations() -> None:
     demos = [
-        (MODELS / "balance.npz", "balance.gif", "balance: the CartPole-v1 benchmark"),
         (perturbed_training_model("balance"), "balance_perturbed.gif",
          "balance with pushes, varied physics and sensor noise"),
         (MODELS / "setpoint.npz", "setpoint.gif", "set-point tracking: the target jumps every 5 s"),
@@ -482,18 +481,11 @@ def figure_animations() -> None:
         wrote(FIGURES / filename, f" from {path.relative_to(ROOT)} (return {trajectory.total_reward:.1f})")
 
 
-def figure_strobes() -> None:
+def figure_social_preview() -> None:
     controller = load_controller(MODELS / "swingup.npz")
     trajectory = Evaluator(controller.task, controller.network).trajectory(controller.genome, FIRST_TEST_SEED)
     caught = int(np.argmax(np.cos(trajectory.theta) > 0.99)) + 25
     center = trajectory.x[:caught].mean()
-
-    fig, ax = plt.subplots(figsize=(10, 3.6))
-    draw_strobe(ax, trajectory, caught)
-    ax.set_xlim(trajectory.x[:caught].min() - 1.3, trajectory.x[:caught].max() + 1.3)
-    ax.set_title(f"An evolved swing-up: the first {caught * physics.TAU:.1f} s, one exposure every 0.06 s, "
-                 "older exposures fainter", color=SECONDARY_INK, fontsize=10, loc="left")
-    save(fig, "hero_swingup.png")
 
     fig = plt.figure(figsize=(12.8, 6.4), dpi=100)
     ax = fig.add_axes((0.05, 0.05, 0.9, 0.55))
@@ -516,7 +508,7 @@ STEPS = {
     "robustness": "scores under perturbations, from results/robustness.json",
     "tuning": "validation scores of the tuning study, from results/tuning",
     "models": "copy one representative controller per task from the main benchmark to models/",
-    "showcase": "animations, the evolution animation and the still images",
+    "showcase": "animations, the evolution animation and the social preview image",
 }
 
 
@@ -542,7 +534,7 @@ def main() -> None:
         select_models(load_results())
     if "showcase" in steps:
         figure_animations()
-        figure_strobes()
+        figure_social_preview()
         figure_evolution(load_results())
 
 
