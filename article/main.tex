@@ -80,27 +80,23 @@ the title, with scripts that regenerate every number and figure of this paper.
 
 \textit{Neuroevolution and pole balancing.} Montana and Davis~\cite{montana1989training} trained the weights of
 fixed networks with a GA, and pole balancing soon became a standard test of such
-methods~\cite{wieland1991evolving,whitley1993genetic}. Later methods evolved neurons in cooperating
-subpopulations~\cite{moriarty1996efficient}, topologies~\cite{stanley2002evolving} or single
-weights~\cite{gomez2008accelerated}, and covariance matrix adaptation evolved fixed networks on the same
-tasks~\cite{igel2003neuroevolution}. These studies compared methods by the evaluations they needed, often with
-numbers taken from different papers and success criteria. Neuroevolution has since reached deep
-networks~\cite{stanley2019designing}, where a GA with mutation alone competes with gradient-based reinforcement
-learning~\cite{such2017deep}.
+methods~\cite{whitley1993genetic}. Later methods evolved network topologies~\cite{stanley2002evolving} or
+coevolved single weights~\cite{gomez2008accelerated}, and were compared by the evaluations they needed, often with
+numbers taken from different papers with different success criteria. On networks with millions of weights, a GA
+with mutation alone competes with gradient-based reinforcement learning~\cite{such2017deep}.
 
 \textit{Crossover between networks.} Hidden neurons can be reordered without changing what a network computes,
 so two parents may encode similar solutions in different orders, and a child that mixes their weights may inherit
-the function of neither: the competing conventions problem~\cite{schaffer1992combinations}. Proposed remedies
-exchange whole neurons~\cite{montana1989training}, align neurons before crossing~\cite{uriot2020safe}, align genes
-by historical markings~\cite{stanley2002evolving}, or drop crossover~\cite{yao1999evolving}. The evidence is mixed:
-Montana and Davis found little difference between their crossovers, Hancock found plain crossover to work well
-despite the problem~\cite{hancock1992genetic}, and removing crossover slowed NEAT~\cite{stanley2002evolving}.
-Jones~\cite{jones1995crossover} proposed crossing with random genomes to tell recombination from large mutation.
+the function of neither: the competing conventions problem~\cite{schaffer1992combinations}. Remedies exchange
+whole neurons~\cite{montana1989training}, align genes by historical markings~\cite{stanley2002evolving}, or drop
+crossover~\cite{yao1999evolving}. The evidence is mixed: Montana and Davis found little difference between their
+crossovers, Hancock found plain crossover to work well despite the problem~\cite{hancock1992genetic}, and
+removing crossover slowed NEAT~\cite{stanley2002evolving}. Jones~\cite{jones1995crossover} proposed crossing with
+random genomes to tell recombination from large mutation.
 
-\textit{Harder tasks and robustness.} Holding the cart at a target position~\cite{riedmiller2005neural} and
-swinging the pole up~\cite{deisenroth2011pilco,tassa2018deepmind} are common harder variants; energy-based
-control~\cite{astrom2000swinging} pumps the pendulum up and hands over to a linear regulator near upright.
-Controllers trained on a nominal simulator can fail under noise and changed
+\textit{Harder tasks and robustness.} Swinging the pole up is a standard harder task~\cite{tassa2018deepmind};
+energy-based control~\cite{astrom2000swinging} pumps the pendulum up and hands over to a linear regulator near
+upright. Controllers trained on a nominal simulator can fail under noise and changed
 parameters~\cite{dulacarnold2021challenges}, and randomizing the simulator during training makes them more
 robust~\cite{tobin2017domain}.
 
@@ -191,8 +187,8 @@ bias of each neuron form a group; a hidden neuron's outgoing weight belongs to t
 The GA is generational with a population of $P$. Every generation, all genomes are
 scored on the same $E$ freshly drawn training episodes. The two best are copied unchanged and re-evaluated with
 the rest in the next generation, so one lucky evaluation cannot keep a genome on top. Each parent is the best of
-$k$ distinct genomes drawn uniformly at random~\cite{goldberg1991comparative}. With probability 0.7 two parents
-produce two complementary children by uniform crossover~\cite{syswerda1989uniform}; each gene of a child is then
+$k$ distinct genomes drawn uniformly at random. With probability 0.7 two parents
+produce two complementary children by uniform crossover; each gene of a child is then
 perturbed with probability $p_m$ by Gaussian noise of fixed standard deviation $\sigma$.
 
 The variants differ only in crossover. \gan{} inherits each group from one parent, the node crossover of Montana
@@ -226,7 +222,7 @@ validation score. Its reported score is its mean return on the test episodes, wh
 methods of a task share run seeds and test episodes, so every comparison is paired.
 
 The settings of each method were chosen on the validation episodes, with run seeds the benchmark does not use.
-GA configurations were sampled at random~\cite{bergstra2012random} over $h$, $P$, $E$, $k$, $p_m$ and $\sigma$,
+GA configurations were sampled at random over $h$, $P$, $E$, $k$, $p_m$ and $\sigma$,
 screened on three seeds and confirmed on five to seven more, together with the initial settings of the study.
 Each variant was tuned separately on the same candidates and seeds. Random search was tuned over $P$ and $E$, the
 only settings that affect it, and \gah{} uses the settings of \gan. \task{balance}, which every method solves,
@@ -243,9 +239,9 @@ needed, and the median and interquartile mean (IQM)~\cite{agarwal2021deep} of th
 percentile bootstrap intervals over runs~\cite{efron1979bootstrap}. Two methods are compared run by run with a
 two-sided sign-flip test of the mean paired difference~\cite{fisher1935design}, exact up to 20 pairs and with
 $10^5$ random sign patterns for 30, and with an exact McNemar test on the runs that only one of them
-solved~\cite{mcnemar1947note}, which is conservative~\cite{fagerland2013mcnemar}. Effect sizes are the mean
+solved~\cite{mcnemar1947note}. Effect sizes are the mean
 difference with a paired bootstrap interval and the Vargha--Delaney
-$A_{12}$~\cite{vargha2000critique,arcuri2011practical}, the probability that a run of the first method scores
+$A_{12}$~\cite{vargha2000critique}, the probability that a run of the first method scores
 higher. p-values are Holm-adjusted~\cite{holm1979simple} over the pairs of methods within a task. With 30 runs the
 sign-flip test detects, with 80\% power, a mean difference of 0.53 standard deviations of the paired differences.
 
@@ -432,8 +428,7 @@ Of the two crossovers, exchanging whole neurons was the better, as the competing
 Yet the GA without crossover was the only variant to solve every run, and where all variants solved every run they
 differed by less than 1\%. \XX{headless interpretation.} Such et al.~\cite{such2017deep} also found a mutation-only
 GA competitive, on networks with millions of weights. Tuning mattered more than the variant: before it, the
-variants differed by up to 79 points of validation score on \task{swingup}, after it by at most 5, so a claim that
-one operator beats another depends on how each was tuned~\cite{eiben2011parameter}.
+variants differed by up to 79 points of validation score on \task{swingup}, after it by at most 5.
 
 The networks probably beat the classical controllers on nominal episodes because they optimize the task's own
 reward under its force limit, while the LQR minimizes a quadratic cost of a linear model; we did not test this.
