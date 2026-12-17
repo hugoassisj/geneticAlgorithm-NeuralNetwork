@@ -77,7 +77,7 @@ design per task.
 - The evolved networks beat LQR and energy-based swing-up, tuned on the same validation episodes, in 259
   of 270 runs on the three harder tasks. On the set-point tasks they collapse under sensor noise they
   never met in training. Networks trained with pushes, changed physics and noise hold up under all three
-  at once and match or beat the classical controllers there.
+  at once and match or beat there classical controllers tuned under the same perturbations.
 - With Euler integration the simulator reproduces Gymnasium's `CartPole-v1` bit for bit. Re-scored with
   MuJoCo computing the dynamics, the 660 trained networks change their test score by a median of 0.00.
 
@@ -148,7 +148,7 @@ results/main/*.json` prints the full statistics behind the table above.
 ```
 ga_nn/        the package: network, genetic algorithm, physics, tasks, training protocol, statistics,
               classical controllers, Gymnasium and MuJoCo replays, rendering, command line
-tests/        157 tests of the claims made in the paper
+tests/        158 tests of the claims made in the paper
 scripts/      experiments, tuning, robustness evaluation, figures
 results/      every run's raw record and trained controller
 models/       one trained controller per task, used by the examples above
