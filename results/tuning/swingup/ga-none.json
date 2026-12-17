@@ -1,0 +1,997 @@
+{
+ "task": "swingup",
+ "variant": "ga:none",
+ "environment": {
+  "code_version": "a00f8a320817606cb0caa5f806b4fd59245b4840",
+  "python": "3.13.18",
+  "platform": "Linux-6.18.44-fc-v2641-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "numpy": "2.5.3",
+  "gymnasium": "1.4.0",
+  "mujoco": "4.2.0"
+ },
+ "episode_budget": 600000,
+ "space": {
+  "hidden": [
+   8,
+   16,
+   32,
+   64
+  ],
+  "population_size": [
+   50,
+   100,
+   200,
+   400
+  ],
+  "episodes": [
+   2,
+   4,
+   8
+  ],
+  "tournament_size": [
+   2,
+   3,
+   5,
+   8
+  ],
+  "mutation_sigma": [
+   0.05,
+   1.0
+  ],
+  "mutation_rate": [
+   0.02,
+   0.5
+  ]
+ },
+ "transferred_from": [],
+ "screening_seeds": [
+  1000,
+  1001,
+  1002
+ ],
+ "confirmation_seeds": [
+  1003,
+  1004,
+  1005,
+  1006,
+  1007
+ ],
+ "configs": [
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    16
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 200,
+    "elite_count": 2,
+    "tournament_size": 3,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.1,
+    "mutation_sigma": 0.2,
+    "crossover": "none"
+   },
+   "generations": 1000,
+   "episodes": 3,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    16
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 400,
+    "elite_count": 2,
+    "tournament_size": 2,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.027,
+    "mutation_sigma": 0.573,
+    "crossover": "none"
+   },
+   "generations": 750,
+   "episodes": 2,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    32
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 100,
+    "elite_count": 2,
+    "tournament_size": 8,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.024,
+    "mutation_sigma": 0.088,
+    "crossover": "none"
+   },
+   "generations": 1500,
+   "episodes": 4,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    32
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 200,
+    "elite_count": 2,
+    "tournament_size": 2,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.032,
+    "mutation_sigma": 0.269,
+    "crossover": "none"
+   },
+   "generations": 1500,
+   "episodes": 2,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    32
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 200,
+    "elite_count": 2,
+    "tournament_size": 5,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.154,
+    "mutation_sigma": 0.177,
+    "crossover": "none"
+   },
+   "generations": 750,
+   "episodes": 4,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    32
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 400,
+    "elite_count": 2,
+    "tournament_size": 8,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.037,
+    "mutation_sigma": 0.162,
+    "crossover": "none"
+   },
+   "generations": 187,
+   "episodes": 8,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    32
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 100,
+    "elite_count": 2,
+    "tournament_size": 5,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.243,
+    "mutation_sigma": 0.722,
+    "crossover": "none"
+   },
+   "generations": 1500,
+   "episodes": 4,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    64
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 400,
+    "elite_count": 2,
+    "tournament_size": 8,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.187,
+    "mutation_sigma": 0.205,
+    "crossover": "none"
+   },
+   "generations": 750,
+   "episodes": 2,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    8
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 200,
+    "elite_count": 2,
+    "tournament_size": 3,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.345,
+    "mutation_sigma": 0.092,
+    "crossover": "none"
+   },
+   "generations": 1500,
+   "episodes": 2,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    64
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 200,
+    "elite_count": 2,
+    "tournament_size": 3,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.074,
+    "mutation_sigma": 0.345,
+    "crossover": "none"
+   },
+   "generations": 375,
+   "episodes": 8,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    32
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 200,
+    "elite_count": 2,
+    "tournament_size": 8,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.082,
+    "mutation_sigma": 0.662,
+    "crossover": "none"
+   },
+   "generations": 750,
+   "episodes": 4,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    32
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 100,
+    "elite_count": 2,
+    "tournament_size": 3,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.099,
+    "mutation_sigma": 0.6,
+    "crossover": "none"
+   },
+   "generations": 750,
+   "episodes": 8,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  },
+  {
+   "task": {
+    "angle_limit": null,
+    "continuous": true,
+    "integrator": "rk4",
+    "max_steps": 500,
+    "name": "swingup",
+    "normalize_observations": true,
+    "observation_noise": 0.0,
+    "push_force": 40.0,
+    "push_probability": 0.0,
+    "randomize_physics": false,
+    "reward": "swingup",
+    "setpoint_interval": 250,
+    "setpoint_range": 0.0,
+    "solved_fraction": 0.7,
+    "start": "hanging"
+   },
+   "hidden": [
+    16
+   ],
+   "activation": "tanh",
+   "ga": {
+    "population_size": 50,
+    "elite_count": 2,
+    "tournament_size": 5,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.04,
+    "mutation_sigma": 0.239,
+    "crossover": "none"
+   },
+   "generations": 1500,
+   "episodes": 8,
+   "validation_episodes": 100,
+   "checkpoints": 50,
+   "finalists": 5,
+   "method": "ga",
+   "stop_when_solved": false
+  }
+ ],
+ "runs": [
+  {
+   "config": 0,
+   "seed": 1000,
+   "validation_score": 438.03,
+   "generations_to_solve": 880,
+   "seconds": 176.3
+  },
+  {
+   "config": 0,
+   "seed": 1001,
+   "validation_score": 440.73,
+   "generations_to_solve": 660,
+   "seconds": 181.9
+  },
+  {
+   "config": 0,
+   "seed": 1002,
+   "validation_score": 441.09,
+   "generations_to_solve": 320,
+   "seconds": 176.1
+  },
+  {
+   "config": 1,
+   "seed": 1000,
+   "validation_score": 438.75,
+   "generations_to_solve": 285,
+   "seconds": 162.8
+  },
+  {
+   "config": 1,
+   "seed": 1001,
+   "validation_score": 441.03,
+   "generations_to_solve": 240,
+   "seconds": 164.8
+  },
+  {
+   "config": 1,
+   "seed": 1002,
+   "validation_score": 439.76,
+   "generations_to_solve": 315,
+   "seconds": 160.9
+  },
+  {
+   "config": 2,
+   "seed": 1000,
+   "validation_score": 218.95,
+   "generations_to_solve": null,
+   "seconds": 215.2
+  },
+  {
+   "config": 2,
+   "seed": 1001,
+   "validation_score": 262.74,
+   "generations_to_solve": null,
+   "seconds": 221.5
+  },
+  {
+   "config": 2,
+   "seed": 1002,
+   "validation_score": 246.88,
+   "generations_to_solve": null,
+   "seconds": 222.5
+  },
+  {
+   "config": 3,
+   "seed": 1000,
+   "validation_score": 333.25,
+   "generations_to_solve": null,
+   "seconds": 221.9
+  },
+  {
+   "config": 3,
+   "seed": 1001,
+   "validation_score": 330.28,
+   "generations_to_solve": null,
+   "seconds": 227.0
+  },
+  {
+   "config": 3,
+   "seed": 1002,
+   "validation_score": 440.15,
+   "generations_to_solve": 1320,
+   "seconds": 230.4
+  },
+  {
+   "config": 4,
+   "seed": 1000,
+   "validation_score": 441.04,
+   "generations_to_solve": 345,
+   "seconds": 166.5
+  },
+  {
+   "config": 4,
+   "seed": 1001,
+   "validation_score": 439.63,
+   "generations_to_solve": 405,
+   "seconds": 169.0
+  },
+  {
+   "config": 4,
+   "seed": 1002,
+   "validation_score": 440.58,
+   "generations_to_solve": 270,
+   "seconds": 173.3
+  },
+  {
+   "config": 5,
+   "seed": 1000,
+   "validation_score": 235.67,
+   "generations_to_solve": null,
+   "seconds": 132.7
+  },
+  {
+   "config": 5,
+   "seed": 1001,
+   "validation_score": 218.92,
+   "generations_to_solve": null,
+   "seconds": 139.0
+  },
+  {
+   "config": 5,
+   "seed": 1002,
+   "validation_score": 251.57,
+   "generations_to_solve": null,
+   "seconds": 133.3
+  },
+  {
+   "config": 6,
+   "seed": 1000,
+   "validation_score": 437.93,
+   "generations_to_solve": 210,
+   "seconds": 216.6
+  },
+  {
+   "config": 6,
+   "seed": 1001,
+   "validation_score": 437.96,
+   "generations_to_solve": 210,
+   "seconds": 222.9
+  },
+  {
+   "config": 6,
+   "seed": 1002,
+   "validation_score": 439.51,
+   "generations_to_solve": 210,
+   "seconds": 225.2
+  },
+  {
+   "config": 7,
+   "seed": 1000,
+   "validation_score": 440.57,
+   "generations_to_solve": 330,
+   "seconds": 230.9
+  },
+  {
+   "config": 7,
+   "seed": 1001,
+   "validation_score": 440.84,
+   "generations_to_solve": 195,
+   "seconds": 240.4
+  },
+  {
+   "config": 7,
+   "seed": 1002,
+   "validation_score": 440.94,
+   "generations_to_solve": 285,
+   "seconds": 243.8
+  },
+  {
+   "config": 8,
+   "seed": 1000,
+   "validation_score": 440.96,
+   "generations_to_solve": 660,
+   "seconds": 200.1
+  },
+  {
+   "config": 8,
+   "seed": 1001,
+   "validation_score": 440.39,
+   "generations_to_solve": 870,
+   "seconds": 204.9
+  },
+  {
+   "config": 8,
+   "seed": 1002,
+   "validation_score": 410.46,
+   "generations_to_solve": 1080,
+   "seconds": 211.0
+  },
+  {
+   "config": 9,
+   "seed": 1000,
+   "validation_score": 322.54,
+   "generations_to_solve": null,
+   "seconds": 179.7
+  },
+  {
+   "config": 9,
+   "seed": 1001,
+   "validation_score": 308.28,
+   "generations_to_solve": null,
+   "seconds": 180.7
+  },
+  {
+   "config": 9,
+   "seed": 1002,
+   "validation_score": 435.99,
+   "generations_to_solve": 240,
+   "seconds": 190.3
+  },
+  {
+   "config": 10,
+   "seed": 1000,
+   "validation_score": 440.77,
+   "generations_to_solve": 210,
+   "seconds": 172.6
+  },
+  {
+   "config": 10,
+   "seed": 1001,
+   "validation_score": 440.0,
+   "generations_to_solve": 270,
+   "seconds": 182.4
+  },
+  {
+   "config": 10,
+   "seed": 1002,
+   "validation_score": 441.04,
+   "generations_to_solve": 75,
+   "seconds": 174.4
+  },
+  {
+   "config": 11,
+   "seed": 1000,
+   "validation_score": 438.73,
+   "generations_to_solve": 165,
+   "seconds": 169.1
+  },
+  {
+   "config": 11,
+   "seed": 1001,
+   "validation_score": 436.0,
+   "generations_to_solve": 405,
+   "seconds": 177.4
+  },
+  {
+   "config": 11,
+   "seed": 1002,
+   "validation_score": 437.82,
+   "generations_to_solve": 255,
+   "seconds": 171.1
+  },
+  {
+   "config": 12,
+   "seed": 1000,
+   "validation_score": 219.44,
+   "generations_to_solve": null,
+   "seconds": 197.4
+  },
+  {
+   "config": 12,
+   "seed": 1001,
+   "validation_score": 211.87,
+   "generations_to_solve": null,
+   "seconds": 208.4
+  },
+  {
+   "config": 12,
+   "seed": 1002,
+   "validation_score": 208.63,
+   "generations_to_solve": null,
+   "seconds": 200.8
+  },
+  {
+   "config": 0,
+   "seed": 1003,
+   "validation_score": 441.25,
+   "generations_to_solve": 440,
+   "seconds": 175.2
+  },
+  {
+   "config": 0,
+   "seed": 1004,
+   "validation_score": 417.33,
+   "generations_to_solve": 960,
+   "seconds": 185.0
+  },
+  {
+   "config": 0,
+   "seed": 1005,
+   "validation_score": 440.41,
+   "generations_to_solve": 740,
+   "seconds": 177.7
+  },
+  {
+   "config": 0,
+   "seed": 1006,
+   "validation_score": 439.9,
+   "generations_to_solve": 800,
+   "seconds": 181.0
+  },
+  {
+   "config": 0,
+   "seed": 1007,
+   "validation_score": 307.27,
+   "generations_to_solve": null,
+   "seconds": 192.6
+  },
+  {
+   "config": 4,
+   "seed": 1003,
+   "validation_score": 366.73,
+   "generations_to_solve": 720,
+   "seconds": 181.2
+  },
+  {
+   "config": 4,
+   "seed": 1004,
+   "validation_score": 439.54,
+   "generations_to_solve": 495,
+   "seconds": 183.4
+  },
+  {
+   "config": 4,
+   "seed": 1005,
+   "validation_score": 440.98,
+   "generations_to_solve": 270,
+   "seconds": 172.8
+  },
+  {
+   "config": 4,
+   "seed": 1006,
+   "validation_score": 439.87,
+   "generations_to_solve": 435,
+   "seconds": 176.5
+  },
+  {
+   "config": 4,
+   "seed": 1007,
+   "validation_score": 438.61,
+   "generations_to_solve": 555,
+   "seconds": 182.1
+  },
+  {
+   "config": 7,
+   "seed": 1003,
+   "validation_score": 440.64,
+   "generations_to_solve": 300,
+   "seconds": 241.4
+  },
+  {
+   "config": 7,
+   "seed": 1004,
+   "validation_score": 441.21,
+   "generations_to_solve": 240,
+   "seconds": 246.7
+  },
+  {
+   "config": 7,
+   "seed": 1005,
+   "validation_score": 440.18,
+   "generations_to_solve": 225,
+   "seconds": 237.8
+  },
+  {
+   "config": 7,
+   "seed": 1006,
+   "validation_score": 440.78,
+   "generations_to_solve": 210,
+   "seconds": 245.7
+  },
+  {
+   "config": 7,
+   "seed": 1007,
+   "validation_score": 441.06,
+   "generations_to_solve": 195,
+   "seconds": 251.3
+  },
+  {
+   "config": 10,
+   "seed": 1003,
+   "validation_score": 441.1,
+   "generations_to_solve": 240,
+   "seconds": 175.9
+  },
+  {
+   "config": 10,
+   "seed": 1004,
+   "validation_score": 440.1,
+   "generations_to_solve": 345,
+   "seconds": 184.8
+  },
+  {
+   "config": 10,
+   "seed": 1005,
+   "validation_score": 441.25,
+   "generations_to_solve": 180,
+   "seconds": 169.8
+  },
+  {
+   "config": 10,
+   "seed": 1006,
+   "validation_score": 441.07,
+   "generations_to_solve": 120,
+   "seconds": 187.5
+  },
+  {
+   "config": 10,
+   "seed": 1007,
+   "validation_score": 441.13,
+   "generations_to_solve": 150,
+   "seconds": 183.5
+  }
+ ],
+ "shortlist": [
+  0,
+  4,
+  7,
+  10
+ ],
+ "mean_validation": {
+  "0": 420.75,
+  "4": 430.87,
+  "7": 440.78,
+  "10": 440.81
+ },
+ "selected": 10
+}
