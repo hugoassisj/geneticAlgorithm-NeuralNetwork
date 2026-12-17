@@ -381,6 +381,10 @@ def paired_comparisons(records: Sequence[RunRecord]) -> list[Comparison]:
             for c, score, solved in zip(comparisons, score_holm, solved_holm, strict=True)]
 
 
+def p_value(value: float) -> str:
+    return "<0.001" if value < 0.001 else f"{value:.3f}"
+
+
 def format_comparisons(comparisons: Sequence[Comparison]) -> str:
     header = ["comparison", "paired runs", "mean test-score difference [95 % CI]",
               "difference detectable at 80 % power", "A12", "p (sign-flip test) [Holm]",
@@ -390,9 +394,9 @@ def format_comparisons(comparisons: Sequence[Comparison]) -> str:
              f"{c.mean_difference:+.1f} [{c.difference_interval[0]:+.1f}, {c.difference_interval[1]:+.1f}]",
              "—" if c.detectable_difference is None else f"{c.detectable_difference:.1f}",
              f"{c.a12:.2f}",
-             f"{c.score_p_value:.3f} [{c.score_p_holm:.3f}]",
+             f"{p_value(c.score_p_value)} [{p_value(c.score_p_holm)}]",
              f"{c.only_first_solved} / {c.only_second_solved}",
-             f"{c.solved_p_value:.3f} [{c.solved_p_holm:.3f}]"] for c in comparisons]
+             f"{p_value(c.solved_p_value)} [{p_value(c.solved_p_holm)}]"] for c in comparisons]
     return markdown_table(header, rows)
 
 
