@@ -30,18 +30,18 @@ def drawing_ylim(pole_length: float, pole_can_hang: bool) -> tuple[float, float]
 
 class CartPoleDrawing:
     def __init__(self, ax, pole_half_length: float = physics.POLE_HALF_LENGTH, show_target: bool = False,
-                 pole_can_hang: bool = True):
+                 pole_can_hang: bool = True, canvas_pole_length: float | None = None):
         from matplotlib.patches import Circle, FancyBboxPatch
 
         self.ax = ax
         self.pole_length = 2.0 * pole_half_length
         ax.set_xlim(*drawing_xlim())
-        ax.set_ylim(*drawing_ylim(self.pole_length, pole_can_hang))
+        ax.set_ylim(*drawing_ylim(canvas_pole_length or self.pole_length, pole_can_hang))
         ax.set_aspect("equal")
         ax.grid(False)
         ax.set_yticks([])
         ax.set_xticks(range(-2, 3), [f"{tick} m" if tick else "0" for tick in range(-2, 3)])
-        ax.tick_params(axis="x", length=0, labelsize=8, labelcolor=SECONDARY_INK, pad=2)
+        ax.tick_params(axis="x", length=0, labelsize=12, labelcolor=SECONDARY_INK, pad=2)
         for spine in ax.spines.values():
             spine.set_visible(False)
         limit = physics.TRACK_LIMIT
@@ -54,7 +54,7 @@ class CartPoleDrawing:
                                     linestyle=(0, (4, 3)), linewidth=1.2, visible=show_target, zorder=0)
         self.target_marker, = ax.plot([0.0], [TRACK_HEIGHT - 0.12], marker="^", markersize=8, color=TARGET_COLOR,
                                       visible=show_target, zorder=1)
-        self.target_label = ax.text(0.0, self.pole_length + 0.04, "target", ha="center", va="bottom", fontsize=8,
+        self.target_label = ax.text(0.0, self.pole_length + 0.04, "target", ha="center", va="bottom", fontsize=12,
                                     color=TARGET_COLOR, visible=show_target)
         self.cart = FancyBboxPatch((-CART_WIDTH / 2, -CART_HEIGHT / 2), CART_WIDTH, CART_HEIGHT,
                                    boxstyle="round,pad=0,rounding_size=0.04", facecolor=CART_COLOR,
@@ -68,7 +68,7 @@ class CartPoleDrawing:
                              solid_capstyle="round", zorder=4)
         self.axle, = ax.plot([0], [0], "o", markerfacecolor="white", markeredgecolor=INK, markersize=5, zorder=5)
         self.transient = []
-        self.caption = ax.text(1.0, 1.02, "", transform=ax.transAxes, ha="right", va="bottom", fontsize=9,
+        self.caption = ax.text(1.0, 1.02, "", transform=ax.transAxes, ha="right", va="bottom", fontsize=13,
                                color=SECONDARY_INK)
 
     def update(self, x: float, theta: float, target: float = 0.0, force: float = 0.0, push: float = 0.0,
@@ -99,7 +99,7 @@ class CartPoleDrawing:
                 tail, height, length, 0.0, width=0.05, head_width=0.15, head_length=0.1,
                 color=PUSH_COLOR, length_includes_head=True, zorder=6))
             self.transient.append(self.ax.text(tail + length / 2, height + 0.1, "push", ha="center", va="bottom",
-                                               fontsize=8, color=PUSH_COLOR, zorder=6))
+                                               fontsize=12, color=PUSH_COLOR, zorder=6))
         self.caption.set_text(caption)
 
 
@@ -115,13 +115,21 @@ def held_pushes(pushes: np.ndarray) -> np.ndarray:
     return held
 
 
+def canvas_of(trajectories: Sequence[Trajectory]) -> tuple[float, bool]:
+    pole_length = 2.0 * max(trajectory.pole_half_length for trajectory in trajectories)
+    pole_can_hang = any(np.any(np.cos(trajectory.theta) < 0) for trajectory in trajectories)
+    return pole_length, pole_can_hang
+
+
 def save_animation(trajectory: Trajectory, path: Path, title: str = "", show_target: bool = False,
-                   fps: int = 25, dpi: int = 100) -> None:
-    save_animation_grid([trajectory], [title], path, columns=1, show_target=show_target, fps=fps, dpi=dpi)
+                   fps: int = 25, dpi: int = 100, canvas: tuple[float, bool] | None = None) -> None:
+    save_animation_grid([trajectory], [title], path, columns=1, show_target=show_target, fps=fps, dpi=dpi,
+                        canvas=canvas)
 
 
 def save_animation_grid(trajectories: Sequence[Trajectory], titles: Sequence[str], path: Path, columns: int = 2,
-                        show_target: bool = False, fps: int = 25, dpi: int = 100) -> None:
+                        show_target: bool = False, fps: int = 25, dpi: int = 100,
+                        canvas: tuple[float, bool] | None = None) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -132,15 +140,14 @@ def save_animation_grid(trajectories: Sequence[Trajectory], titles: Sequence[str
     steps_per_frame = max(1, round(1.0 / (fps * dt)))
     length = max(len(trajectory) for trajectory in trajectories)
     rows = -(-len(trajectories) // columns)
-    pole_can_hang = any(np.any(np.cos(trajectory.theta) < 0) for trajectory in trajectories)
-    pole_length = 2.0 * max(trajectory.pole_half_length for trajectory in trajectories)
-    row_height = PANEL_WIDTH * np.ptp(drawing_ylim(pole_length, pole_can_hang)) / np.ptp(drawing_xlim()) + 0.75
+    pole_length, pole_can_hang = canvas or canvas_of(trajectories)
+    row_height = PANEL_WIDTH * np.ptp(drawing_ylim(pole_length, pole_can_hang)) / np.ptp(drawing_xlim()) + 1.0
     fig, axes = plt.subplots(rows, columns, figsize=(PANEL_WIDTH * columns, row_height * rows), squeeze=False)
     panels = []
     for ax, trajectory, title in zip(axes.flat, trajectories, titles, strict=False):
-        ax.set_title(title, fontsize=10.5, color=INK, loc="left")
-        panels.append((CartPoleDrawing(ax, trajectory.pole_half_length, show_target, pole_can_hang), trajectory,
-                       held_pushes(trajectory.push), np.cumsum(trajectory.reward)))
+        ax.set_title(title, fontsize=15, color=INK, loc="left")
+        drawing = CartPoleDrawing(ax, trajectory.pole_half_length, show_target, pole_can_hang, pole_length)
+        panels.append((drawing, trajectory, held_pushes(trajectory.push), np.cumsum(trajectory.reward)))
     for ax in axes.flat[len(trajectories):]:
         ax.axis("off")
 

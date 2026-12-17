@@ -101,7 +101,9 @@ fourth-order Runge–Kutta method (RK4).
 
 *Figure 2. (a) Angle error against MuJoCo for the same start (0.3 rad from hanging) and the same random
 force sequence. (b) Energy drift without force. RK4 stays within about $10^{-5}$ rad of MuJoCo and
-conserves energy to $2\cdot10^{-7}\,mgl$ over 30 s.*
+conserves energy to $2\cdot10^{-7}\,mgl$ over 30 s. Both simulate the same bodies (a 1 kg cart and a
+uniform 0.1 kg, 1 m pole, without friction) with 0.02 s control steps; MuJoCo integrates with RK4 at 0.5
+ms, and explicit Euler is the integrator of Gymnasium's `CartPole-v1`.*
 
 The simulator was checked against two independent implementations. With explicit Euler it reproduces
 Gymnasium's `CartPole-v1` trajectories bit for bit, and complete episodes return identical rewards. With
@@ -298,7 +300,8 @@ validation episodes (Section 2.6).
 ![Tuning study](figures/tuning.png)
 
 *Figure 3. Mean validation score of every configuration of the tuning study, per method. The grey strip
-marks the configuration each method selected.*
+marks the configuration each method selected. Each dot is the mean over the configuration's 3 to 10
+training runs (run seeds from 1000, disjoint from the benchmark); the y-axes do not start at zero.*
 
 ### 2.9 Statistical analysis
 
@@ -374,7 +377,8 @@ the threshold on validation, over the runs that did.*
 ![Test scores of every run](figures/test_scores.png)
 
 *Figure 4. Test score of every run of E1. Each dot is one run, the bar the median of the method and the
-dashed line the solved threshold; runs with equal scores overlap.*
+dashed line the solved threshold; runs with equal scores overlap. Under each column, the number of runs
+that reached the threshold.*
 
 ### 4.1 `CartPole-v1` does not tell a GA from random search (RQ1)
 
@@ -398,7 +402,10 @@ passes within the first few percent (Figure 5).
 ![Fitness curves](figures/fitness_curves.png)
 
 *Figure 5. Best training fitness of each generation, median and interquartile range over the 30 runs of
-each method.*
+each method; dashed, the solved threshold. With fewer episodes per evaluation the best of a population
+is noisier and higher: random search uses 2 on `swingup` and the GA 4, mutation alone uses 4 on
+`swingup-setpoint` and the other methods 2. `balance` is not shown, because a network of the first,
+random generation already scores 500 in most runs.*
 
 The difference is qualitative. On 10 test episodes per network (`scripts/analyze_behavior.py`),
 random-search networks on `swingup` pass through upright in 97 % of the episodes, but late (median 6.0
@@ -430,7 +437,8 @@ networks on 4 episodes, against 50 on 2).
 ![Run-time distributions](figures/runtime_distribution.png)
 
 *Figure 6. Fraction of runs whose returned network had reached the solved threshold on validation,
-against the training and validation episodes simulated. Random search reached it in no run.*
+against the training and validation episodes simulated. Runs that never reached it are censored at the
+budget; random search reached it in no run.*
 
 On `swingup-setpoint` every run of every variant solved the task, and the variants are within 0.6 % of
 each other. Neuron crossover scored 3.9 points [1.0, 6.7] more than mutation alone ($A_{12}$ = 0.79,
@@ -482,7 +490,9 @@ separately.
 *Figure 7. Test scores without and with perturbations that the networks of E1 never met in training:
 `ga:neuron` and random search from E1, `ga:neuron` trained under perturbations (E5) and the classical
 controllers (E3). Circles: median over the 30 runs, with the interquartile range; diamonds: the
-classical controllers. The table below also gives `ga:gene` and `ga:none`.*
+classical controllers. Pushes come with probability 0.02 per step and a size of 20 to 40 N, the physical
+parameters are drawn per episode, and the sensor noise is 5 % of each signal's typical magnitude. The
+table below also gives `ga:gene` and `ga:none`.*
 
 | task | controller | nominal | pushes | physics | noise | all three |
 |---|---|---|---|---|---|---|
