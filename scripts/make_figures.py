@@ -144,10 +144,6 @@ def runs_of(results: dict, task: str, variant: str) -> list[dict]:
     return [run for run in results[task]["runs"] if run["variant"] == variant]
 
 
-def padded_to(length: int, histories: list[list[float]]) -> np.ndarray:
-    return np.array([list(history) + [history[-1]] * (length - len(history)) for history in histories])
-
-
 def small_multiples(results: dict, height: float):
     tasks = [task for task in TASK_ORDER if task in results]
     fig, axes = plt.subplots(1, len(tasks), figsize=(3.6 * len(tasks), height), squeeze=False)
@@ -163,24 +159,26 @@ def draw_solved_line(ax, task: str) -> None:
 def figure_fitness(results: dict) -> None:
     fig, panels = small_multiples(results, 3.5)
     for ax, task in panels:
-        length = max(len(run["best_history"]) for run in results[task]["runs"])
-        generations = np.arange(length)
         for variant, (color, label) in VARIANTS.items():
             histories = [run["best_history"] for run in runs_of(results, task, variant)]
             if histories:
-                q1, median, q3 = np.percentile(padded_to(length, histories), [25, 50, 75], axis=0)
-                ax.fill_between(generations, q1, q3, color=color, alpha=0.15, linewidth=0)
-                ax.plot(generations, median, color=color, linewidth=2, label=label)
+                settings = results[task]["variants"][variant]
+                per_generation = settings["ga"]["population_size"] * settings["episodes"]
+                episodes = per_generation * np.arange(1, len(histories[0]) + 1) / 1000
+                q1, median, q3 = np.percentile(np.array(histories), [25, 50, 75], axis=0)
+                ax.fill_between(episodes, q1, q3, color=color, alpha=0.15, linewidth=0)
+                ax.plot(episodes, median, color=color, linewidth=2, label=label)
         draw_solved_line(ax, task)
-        ax.set_xlim(0, max(1, length - 1))
-        ax.set_xlabel("generation")
+        ax.set_xlim(0, None)
+        ax.set_xlabel("training episodes (thousands)")
     panels[0][0].set_ylabel("best training fitness")
     handles, labels = max((ax.get_legend_handles_labels() for ax, _ in panels), key=lambda pair: len(pair[0]))
     fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.1))
     fig.subplots_adjust(wspace=0.3)
-    caption(fig, "Median (line) and interquartile range (band) over independent runs of the best fitness per "
-            "generation, on that generation's training episodes, which change every generation. Dashed: solved "
-            "threshold.", -0.06)
+    caption(fig, "Median (line) and interquartile range (band) over independent runs of each generation's best "
+            "fitness, a mean over that generation's training episodes. With fewer episodes per evaluation the "
+            "best of a population is noisier and higher (random search uses 2 on swingup, the GA 4). Dashed: "
+            "solved threshold.", -0.06)
     save(fig, "fitness_curves.png")
 
 
