@@ -167,8 +167,8 @@ unperturbed scores are paired.
 The controller is a fully connected network with one tanh hidden layer of $h$ units and one linear
 output, with $h$ set per task (Section 2.8). The output is linear so that the controller can command
 both directions; in `balance` the action is $\operatorname{sign}(y)$, otherwise the force is
-$10\tanh(y)$ N. Weights are initialized from $\mathcal N(0, 1/n_\text{in})$ and biases at zero, which
-keeps the hidden units in their responsive range at the start. The genome is the flat vector of all
+$10\tanh(y)$ N. Weights are initialized from $\mathcal N(0, 1/n_\text{in})$, the fan-in scaling of LeCun
+et al. (1998), and biases at zero, which keeps the hidden units in their responsive range at the start. The genome is the flat vector of all
 weights and biases. Each gene is labeled with the neuron it feeds, so a neuron's incoming weights and
 its bias form a group.
 
@@ -180,9 +180,10 @@ The GA is generational, with a population of $P$ genomes. Each generation:
    numbers).
 2. **Elitism.** The 2 best genomes are copied unchanged. They are re-evaluated with everyone else in the
    next generation, so one lucky evaluation cannot keep a genome on top.
-3. **Selection.** Parents are chosen by tournaments of $k$, drawn without replacement. With distinct
-   fitness values, the individual of rank $r$ (1 = worst) among $P$ wins with probability
-   $\binom{r-1}{k-1}/\binom{P}{k}$ (Goldberg & Deb, 1991); only the ranking matters.
+3. **Selection.** Each parent is the fittest of $k$ distinct genomes drawn uniformly at random, and
+   tournaments are independent. With distinct fitness values, the individual of rank $r$ (1 = worst) among
+   $P$ wins a tournament with probability $\binom{r-1}{k-1}/\binom{P}{k}$ (Goldberg & Deb, 1991); only the
+   ranking matters.
 4. **Crossover.** With probability 0.7, two parents produce two complementary children by uniform
    crossover; otherwise they are copied.
 5. **Mutation.** Each gene of each child is perturbed with probability $p_m$ by Gaussian noise of
@@ -719,6 +720,8 @@ variant.
   learning that matters. *Proceedings of the AAAI Conference on Artificial Intelligence*, 32(1).
 - Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of
   Statistics*, 6(2), 65–70.
+- LeCun, Y., Bottou, L., Orr, G. B., & Müller, K.-R. (1998). Efficient BackProp. In *Neural Networks:
+  Tricks of the Trade*, Lecture Notes in Computer Science 1524, 9–50. Springer.
 - Mania, H., Guy, A., & Recht, B. (2018). Simple random search of static linear policies is competitive
   for reinforcement learning. *Advances in Neural Information Processing Systems*, 31.
 - McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or
