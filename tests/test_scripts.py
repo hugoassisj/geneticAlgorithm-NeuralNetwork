@@ -56,6 +56,10 @@ def test_an_interrupted_tuning_study_keeps_its_finished_runs(monkeypatch, tmp_pa
         file.write(json.dumps(finished) + "\n" + '{"config": 0, "se')
     started, done = module.resume(journal, [{"config": 0}], {"code_version": "abc"})
     assert done == {(0, 1000): finished}
+    later = {**finished, "seed": 1001}
+    with journal.open("a") as file:
+        file.write(json.dumps(later) + "\n")
+    assert module.resume(journal, [{"config": 0}], environment_now)[1] == {(0, 1000): finished, (0, 1001): later}
     assert module.evaluate([], [0], [1000], 1, journal, done) == [finished]
     with pytest.raises(SystemExit, match="delete it to start over"):
         module.resume(journal, [{"config": 1}], environment_now)

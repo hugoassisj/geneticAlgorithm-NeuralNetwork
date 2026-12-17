@@ -20,6 +20,7 @@ from .tasks import evaluation_seeds
 from .train import TrainConfig, train
 
 Job = tuple[str, TrainConfig, int, Path | None]
+DEFAULT_TEST_EPISODES = 100
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ class RunRecord:
     episodes_to_solve: int | None = None
     best_history: tuple[float, ...] = ()
     mean_history: tuple[float, ...] = ()
+    measured_time_to_solve: bool = True
 
 
 def model_filename(task: str, variant: str, seed: int) -> str:
@@ -95,7 +97,7 @@ def describe(record: RunRecord) -> str:
 def run_benchmark(
     variants: dict[str, TrainConfig],
     runs: int,
-    test_episodes: int = 100,
+    test_episodes: int = DEFAULT_TEST_EPISODES,
     workers: int | None = None,
     first_seed: int = 0,
     progress: Callable[[str], None] | None = print,
@@ -170,11 +172,12 @@ class Summary:
     iqm: float
     iqm_interval: tuple[float, float]
     quartiles: tuple[float, float]
-    solved_on_validation: int
+    solved_on_validation: int | None
     median_episodes_to_solve: float | None
     median_seconds: float
     median_gymnasium: float | None
-    mujoco_solved: int | None
+    mujoco_runs: int
+    mujoco_solved: int
     median_mujoco: float | None
 
 
@@ -200,11 +203,13 @@ def summarize(records: Sequence[RunRecord]) -> list[Summary]:
             iqm=float(interquartile_mean(scores)),
             iqm_interval=bootstrap_interval(scores, interquartile_mean),
             quartiles=(float(first_quartile), float(third_quartile)),
-            solved_on_validation=sum(record.episodes_to_solve is not None for record in group),
+            solved_on_validation=(sum(record.episodes_to_solve is not None for record in group)
+                                  if all(record.measured_time_to_solve for record in group) else None),
             median_episodes_to_solve=median_or_none([r.episodes_to_solve for r in group if r.episodes_to_solve]),
             median_seconds=float(np.median([record.seconds for record in group])),
             median_gymnasium=median_or_none([r.gymnasium_score for r in group if r.gymnasium_score is not None]),
-            mujoco_solved=sum(bool(record.mujoco_solved) for record in mujoco) if mujoco else None,
+            mujoco_runs=len(mujoco),
+            mujoco_solved=sum(bool(record.mujoco_solved) for record in mujoco),
             median_mujoco=median_or_none([record.mujoco_score for record in mujoco]),
         ))
     return summaries
@@ -237,11 +242,12 @@ def format_table(summaries: Sequence[Summary]) -> str:
             f"{s.median_test:.1f} [{s.median_interval[0]:.1f}, {s.median_interval[1]:.1f}]",
             f"{s.iqm:.1f} [{s.iqm_interval[0]:.1f}, {s.iqm_interval[1]:.1f}]",
             f"{s.quartiles[0]:.1f}–{s.quartiles[1]:.1f}",
-            f"{number(s.median_episodes_to_solve, '{:,.0f}')} ({s.solved_on_validation}/{s.runs} runs)",
+            ("not recorded" if s.solved_on_validation is None else
+             f"{number(s.median_episodes_to_solve, '{:,.0f}')} ({s.solved_on_validation}/{s.runs} runs)"),
             f"{s.median_seconds:.0f} s",
         ]
         if show_mujoco:
-            row += ["—" if s.mujoco_solved is None else f"{s.mujoco_solved}/{s.runs}", number(s.median_mujoco)]
+            row += ["—" if not s.mujoco_runs else f"{s.mujoco_solved}/{s.mujoco_runs}", number(s.median_mujoco)]
         if show_gymnasium:
             row.append(number(s.median_gymnasium))
         rows.append(row)
@@ -330,7 +336,7 @@ class Comparison:
     mean_difference: float
     difference_interval: tuple[float, float]
     a12: float
-    detectable_difference: float
+    detectable_difference: float | None
     score_p_value: float
     only_first_solved: int
     only_second_solved: int
@@ -353,7 +359,7 @@ def compare(first: str, second: str, pairs: Sequence[tuple[RunRecord, RunRecord]
         mean_difference=float(differences.mean()),
         difference_interval=bootstrap_mean_interval(differences),
         a12=vargha_delaney_a12(first_scores, second_scores),
-        detectable_difference=detectable_effect(len(pairs)) * spread,
+        detectable_difference=detectable_effect(len(pairs)) * spread if spread > 0 else None,
         score_p_value=sign_flip_p_value(differences),
         only_first_solved=only_first,
         only_second_solved=only_second,
@@ -382,7 +388,7 @@ def format_comparisons(comparisons: Sequence[Comparison]) -> str:
     rows = [[f"{c.first} vs {c.second}",
              str(c.pairs),
              f"{c.mean_difference:+.1f} [{c.difference_interval[0]:+.1f}, {c.difference_interval[1]:+.1f}]",
-             f"{c.detectable_difference:.1f}",
+             "—" if c.detectable_difference is None else f"{c.detectable_difference:.1f}",
              f"{c.a12:.2f}",
              f"{c.score_p_value:.3f} [{c.score_p_holm:.3f}]",
              f"{c.only_first_solved} / {c.only_second_solved}",
@@ -409,17 +415,23 @@ def merge_record_files(paths: Sequence[Path], output: Path) -> None:
     variants: dict[str, dict] = {}
     runs: list[dict] = []
     environments: list[dict] = []
+    test_episodes: set[int] = set()
     for path in paths:
         part = json.loads(Path(path).read_text())
         for name, config in part["variants"].items():
             if variants.setdefault(name, config) != config:
                 raise ValueError(f"{path}: variant {name!r} has other settings than in an earlier file")
+        if "environments" not in part and "environment" not in part:
+            raise ValueError(f"{path} records no environment; only benchmark files written since version 2.0 merge")
+        test_episodes.add(part.get("test_episodes", DEFAULT_TEST_EPISODES))
         runs += part["runs"]
         environments += part.get("environments") or [{
             "variants": sorted({run["variant"] for run in part["runs"]}),
             "seeds": sorted({run["seed"] for run in part["runs"]}),
             **part["environment"],
         }]
+    if len(test_episodes) != 1:
+        raise ValueError(f"the files were tested on different numbers of episodes: {sorted(test_episodes)}")
     if len({json.dumps(config["task"], sort_keys=True) for config in variants.values()}) != 1:
         raise ValueError("the files hold runs of different tasks")
     keys = [(run["variant"], run["seed"]) for run in runs]
@@ -432,11 +444,19 @@ def merge_record_files(paths: Sequence[Path], output: Path) -> None:
     runs.sort(key=lambda run: (order.index(run["variant"]), run["seed"]))
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps({"environments": environments, "variants": variants, "runs": runs}, indent=1))
+    output.write_text(json.dumps({"environments": environments, "test_episodes": test_episodes.pop(),
+                                  "variants": variants, "runs": runs}, indent=1))
 
 
 def record_from_dict(run: dict) -> RunRecord:
-    return RunRecord(**{**run, "best_history": tuple(run["best_history"]), "mean_history": tuple(run["mean_history"])})
+    return RunRecord(**{**run, "best_history": tuple(run["best_history"]), "mean_history": tuple(run["mean_history"]),
+                        "measured_time_to_solve": "episodes_to_solve" in run})
+
+
+def record_as_dict(record: RunRecord) -> dict:
+    fields = dataclasses.asdict(record)
+    del fields["measured_time_to_solve"]
+    return fields
 
 
 def load_records(path: Path) -> list[RunRecord]:
@@ -447,28 +467,34 @@ def journal_path(output: Path) -> Path:
     return Path(output).with_name(f"{Path(output).stem}.partial.jsonl")
 
 
-def open_journal(path: Path, variants: dict[str, TrainConfig], environment_now: dict) -> tuple[dict, list[RunRecord]]:
+def open_journal(path: Path, variants: dict[str, TrainConfig], protocol: dict,
+                 environment_now: dict) -> tuple[dict, list[RunRecord]]:
     settings = json.loads(json.dumps({name: config_as_dict(config) for name, config in variants.items()}))
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"variants": settings, "environment": environment_now}) + "\n")
+        path.write_text(json.dumps({"variants": settings, "protocol": protocol, "environment": environment_now}) + "\n")
         return environment_now, []
     header, *lines = path.read_text().splitlines()
     started = json.loads(header)
-    if started["variants"] != settings or started["environment"]["code_version"] != environment_now["code_version"]:
-        raise ValueError(f"{path} holds runs of other settings or another code version; delete it to start over")
-    records = []
+    if (started["variants"] != settings or started.get("protocol") != protocol
+            or started["environment"]["code_version"] != environment_now["code_version"]):
+        raise ValueError(f"{path} holds runs of other settings, seeds or test episodes, or of another code version; "
+                         "delete it to start over")
+    records, kept = [], [header]
     for line in lines:
         try:
             records.append(record_from_dict(json.loads(line)))
         except json.JSONDecodeError:
             break
+        kept.append(line)
+    if len(kept) <= len(lines):
+        path.write_text("\n".join(kept) + "\n")
     return started["environment"], records
 
 
 def append_to_journal(path: Path, record: RunRecord) -> None:
     with Path(path).open("a") as journal:
-        journal.write(json.dumps(dataclasses.asdict(record)) + "\n")
+        journal.write(json.dumps(record_as_dict(record)) + "\n")
 
 
 def code_version() -> str | None:
@@ -502,12 +528,13 @@ def config_as_dict(config: TrainConfig) -> dict:
 
 
 def save_records(path: Path, records: Sequence[RunRecord], variants: dict[str, TrainConfig],
-                 environment_at_start: dict | None = None) -> None:
+                 environment_at_start: dict | None = None, test_episodes: int = DEFAULT_TEST_EPISODES) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "environment": environment_at_start or environment(),
+        "test_episodes": test_episodes,
         "variants": {name: config_as_dict(config) for name, config in variants.items()},
-        "runs": [dataclasses.asdict(record) for record in records],
+        "runs": [record_as_dict(record) for record in records],
     }
     path.write_text(json.dumps(payload, indent=1))

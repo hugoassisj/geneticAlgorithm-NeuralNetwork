@@ -138,3 +138,19 @@ def test_paired_comparisons_match_runs_by_seed():
     assert (comparison.first, comparison.second, comparison.pairs) == ("a", "b", 2)
     assert comparison.mean_difference == pytest.approx(4.0)
     assert (comparison.only_first_solved, comparison.only_second_solved) == (2, 0)
+
+
+def test_records_from_before_time_to_solve_was_measured_report_it_as_not_recorded():
+    old = {key: value for key, value in benchmark.record_as_dict(record("ga:neuron", 0, 480.0, True)).items()
+           if key not in ("generations_to_solve", "episodes_to_solve")}
+    summary, = benchmark.summarize([benchmark.record_from_dict(old)])
+    assert summary.solved_on_validation is None
+    assert "not recorded" in benchmark.format_table([summary])
+    unsolved, = benchmark.summarize([record("ga:neuron", 0, 100.0, False)])
+    assert unsolved.solved_on_validation == 0
+
+
+def test_identical_paired_results_have_no_detectable_difference():
+    pairs = [(record("a", seed, 500.0, True), record("b", seed, 500.0, True)) for seed in range(10)]
+    comparison = benchmark.compare("a", "b", pairs)
+    assert comparison.detectable_difference is None and comparison.score_p_value == 1.0

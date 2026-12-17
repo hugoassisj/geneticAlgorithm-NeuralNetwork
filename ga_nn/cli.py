@@ -154,14 +154,24 @@ def benchmark_variants(args: argparse.Namespace) -> dict[str, TrainConfig]:
         if method not in METHODS or crossover not in ("", *CROSSOVERS):
             raise ValueError(f"bad variant {variant!r}; use METHOD[:CROSSOVER], e.g. ga:neuron or random-search")
         variants[variant] = train_config(args, method, crossover or "neuron", seed=None)
+    budgets = {variant: episode_budget(config) for variant, config in variants.items()}
+    if len(set(budgets.values())) > 1:
+        listed = ", ".join(f"{variant} {budget:,}" for variant, budget in budgets.items())
+        raise ValueError(f"the variants would train on different numbers of episodes ({listed}); "
+                         "give all of --population, --episodes and --generations to compare at one budget")
     return variants
+
+
+def episode_budget(config: TrainConfig) -> int:
+    return config.ga.population_size * config.episodes * config.generations
 
 
 def command_benchmark(args: argparse.Namespace) -> int:
     variants = benchmark_variants(args)
     output = args.output or Path("results") / f"{args.task}.json"
     journal = benchmark.journal_path(output)
-    environment_at_start, completed = benchmark.open_journal(journal, variants, benchmark.environment())
+    protocol = {"first_seed": args.first_seed, "runs": args.runs, "test_episodes": args.test_episodes}
+    environment_at_start, completed = benchmark.open_journal(journal, variants, protocol, benchmark.environment())
     print(f"Benchmark on {args.task}: {args.runs} independent runs per variant, "
           f"{args.test_episodes} test episodes per run")
     if completed:
@@ -171,7 +181,7 @@ def command_benchmark(args: argparse.Namespace) -> int:
                                       on_record=functools.partial(benchmark.append_to_journal, journal))
     print()
     print(benchmark.report(records))
-    benchmark.save_records(output, records, variants, environment_at_start)
+    benchmark.save_records(output, records, variants, environment_at_start, args.test_episodes)
     journal.unlink()
     print(f"\nRaw results saved to {output}")
     return 0
