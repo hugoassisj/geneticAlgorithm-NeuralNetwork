@@ -1,4 +1,6 @@
 import dataclasses
+import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -6,7 +8,7 @@ import pytest
 from ga_nn.ga import GAConfig
 from ga_nn.simulate import Evaluator
 from ga_nn.tasks import TASKS, TEST_SEEDS_START, TRAINING_SEEDS_END, VALIDATION_SEEDS_START, evaluation_seeds
-from ga_nn.train import TrainConfig, TrainingRun, checkpoint_generations, train
+from ga_nn.train import TrainConfig, TrainingRun, checkpoint_generations, recipe_for, train
 
 SMALL = {
     "task": TASKS["balance"].with_options(max_steps=100),
@@ -77,3 +79,17 @@ def test_invalid_settings_are_rejected():
 
 def test_episode_budget():
     assert TrainConfig(**SMALL).episode_budget == 4 * 10 * 2
+
+
+@pytest.mark.parametrize("record", sorted((Path(__file__).parents[1] / "results" / "tuning").glob("*/*.json")),
+                         ids=lambda path: f"{path.parent.name}/{path.stem}")
+def test_every_recipe_is_the_configuration_its_tuning_study_selected(record):
+    report = json.loads(record.read_text())
+    selected = report["configs"][report["selected"]]
+    variant = record.stem if record.stem == "random-search" else record.stem.replace("-", ":", 1)
+    recipe = recipe_for(record.parent.name, variant)
+    assert (list(recipe.hidden), recipe.generations, recipe.episodes, recipe.ga.population_size) == \
+        (selected["hidden"], selected["generations"], selected["episodes"], selected["ga"]["population_size"])
+    if variant != "random-search":
+        assert (recipe.ga.tournament_size, recipe.ga.mutation_rate, recipe.ga.mutation_sigma) == \
+            (selected["ga"]["tournament_size"], selected["ga"]["mutation_rate"], selected["ga"]["mutation_sigma"])
