@@ -12,7 +12,7 @@ from ga_nn.tasks import TASKS, action_force, evaluation_seeds, observe, sensor_n
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / "results" / "main"
-OUTPUT = ROOT / "results" / "behaviour.json"
+OUTPUT = ROOT / "results" / "behavior.json"
 EPISODES_PER_NETWORK = 10
 UPRIGHT = np.cos(np.radians(12))
 SATURATED_FORCE = 0.95 * physics.FORCE_MAG
