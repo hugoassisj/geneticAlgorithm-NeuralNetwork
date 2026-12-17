@@ -1038,6 +1038,26 @@
       491.48
      ]
     }
+   },
+   "reference, tuned under perturbations": {
+    "seeds": [],
+    "scores": {
+     "nominal": [
+      500.0
+     ],
+     "pushes": [
+      500.0
+     ],
+     "physics": [
+      500.0
+     ],
+     "noise": [
+      500.0
+     ],
+     "all three": [
+      484.07
+     ]
+    }
    }
   },
   "setpoint": {
@@ -2058,6 +2078,26 @@
      ],
      "all three": [
       460.35
+     ]
+    }
+   },
+   "reference, tuned under perturbations": {
+    "seeds": [],
+    "scores": {
+     "nominal": [
+      833.97
+     ],
+     "pushes": [
+      819.61
+     ],
+     "physics": [
+      834.01
+     ],
+     "noise": [
+      822.01
+     ],
+     "all three": [
+      734.82
      ]
     }
    }
@@ -3082,6 +3122,26 @@
       82.12
      ]
     }
+   },
+   "reference, tuned under perturbations": {
+    "seeds": [],
+    "scores": {
+     "nominal": [
+      349.86
+     ],
+     "pushes": [
+      325.73
+     ],
+     "physics": [
+      257.89
+     ],
+     "noise": [
+      308.75
+     ],
+     "all three": [
+      263.7
+     ]
+    }
    }
   },
   "swingup-setpoint": {
@@ -4102,6 +4162,26 @@
      ],
      "all three": [
       260.52
+     ]
+    }
+   },
+   "reference, tuned under perturbations": {
+    "seeds": [],
+    "scores": {
+     "nominal": [
+      724.41
+     ],
+     "pushes": [
+      708.39
+     ],
+     "physics": [
+      552.56
+     ],
+     "noise": [
+      694.6
+     ],
+     "all three": [
+      514.02
      ]
     }
    }

@@ -294,3 +294,16 @@ VALIDATION_TUNED: dict[str, ReferenceSettings] = {
         capture_angle=math.radians(30),
     ),
 }
+
+PERTURBATION_TUNED: dict[str, ReferenceSettings] = {
+    "balance": ReferenceSettings(angle_scale=2 * tasks.GYMNASIUM_ANGLE_LIMIT),
+    "setpoint": ReferenceSettings(position_scale=1.0, position_error_limit=1.0),
+    "swingup": ReferenceSettings(
+        position_scale=1.0, position_error_limit=1.0, energy_gain=1.0, centering_frequency=2.0,
+        capture_angle=math.radians(45),
+    ),
+    "swingup-setpoint": ReferenceSettings(
+        position_scale=1.0, angle_scale=2 * tasks.GYMNASIUM_ANGLE_LIMIT, energy_gain=1.0, centering_frequency=2.0,
+        capture_angle=math.radians(30),
+    ),
+}

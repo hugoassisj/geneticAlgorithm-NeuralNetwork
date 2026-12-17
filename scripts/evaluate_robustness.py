@@ -7,9 +7,15 @@ import numpy as np
 from ga_nn.benchmark import interquartile_mean, markdown_table, model_filename
 from ga_nn.cli import positive_int
 from ga_nn.model import load_controller
-from ga_nn.reference import A_PRIORI, VALIDATION_TUNED, reference_controller, reference_returns
+from ga_nn.reference import (
+    A_PRIORI,
+    PERTURBATION_TUNED,
+    VALIDATION_TUNED,
+    reference_controller,
+    reference_returns,
+)
 from ga_nn.simulate import Evaluator
-from ga_nn.tasks import TASKS, evaluation_seeds
+from ga_nn.tasks import ALL_PERTURBATIONS, TASKS, evaluation_seeds
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
@@ -20,7 +26,7 @@ CONDITIONS = {
     "pushes": {"push_probability": 0.02},
     "physics": {"randomize_physics": True},
     "noise": {"observation_noise": 0.05},
-    "all three": {"push_probability": 0.02, "randomize_physics": True, "observation_noise": 0.05},
+    "all three": ALL_PERTURBATIONS,
 }
 EXPERIMENTS = {
     RESULTS / "main": "{variant}",
@@ -42,7 +48,8 @@ def evolved_scores(task: str, models: list[Path], test_seeds: list[int]) -> dict
 
 
 REFERENCE_DESIGNS = {"reference, a priori": lambda task: A_PRIORI,
-                     "reference, tuned on validation": lambda task: VALIDATION_TUNED[task]}
+                     "reference, tuned on validation": lambda task: VALIDATION_TUNED[task],
+                     "reference, tuned under perturbations": lambda task: PERTURBATION_TUNED[task]}
 
 
 def reference_scores(task: str, settings, test_seeds: list[int]) -> dict[str, list[float]]:

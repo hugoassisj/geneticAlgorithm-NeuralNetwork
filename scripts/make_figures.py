@@ -44,14 +44,15 @@ TICK_LABELS = {
     "random-search": "random\nsearch",
 }
 ARTICLE_NAMES = {"ga:neuron": "GA-N", "ga:gene": "GA-G", "ga:none": "GA-M", "random-search": "RS"}
+ARTICLE_DASHES = {"ga:neuron": "-", "ga:gene": (0, (5, 1.5)), "ga:none": (0, (1, 1)), "random-search": "-"}
 ARTICLE_STYLE = {
     "font.family": "serif",
     "font.serif": ["STIXGeneral"],
     "mathtext.fontset": "stix",
     "font.size": 8,
     "axes.titlesize": 8,
-    "xtick.labelsize": 7,
-    "ytick.labelsize": 7,
+    "xtick.labelsize": 7.5,
+    "ytick.labelsize": 7.5,
     "legend.fontsize": 7.5,
     "axes.linewidth": 0.6,
     "grid.linewidth": 0.5,
@@ -169,7 +170,8 @@ def draw_solved_line(ax, task: str) -> None:
 
 
 def figure_fitness(results: dict, path: Path = FIGURES / "fitness_curves.png", width: float = 3.6,
-                   height: float = 3.5, names: dict | None = None, line_width: float = 2) -> None:
+                   height: float = 3.5, names: dict | None = None, line_width: float = 2,
+                   dashes: dict | None = None) -> None:
     fig, panels = small_multiples(results, height, skip=("balance",), width=width)
     for ax, task in panels:
         for variant, (color, label) in VARIANTS.items():
@@ -182,7 +184,8 @@ def figure_fitness(results: dict, path: Path = FIGURES / "fitness_curves.png", w
                 q1, median, q3 = np.percentile(np.array(histories), [25, 50, 75], axis=0)
                 layer = 1 if variant == "random-search" else 2
                 ax.fill_between(episodes, q1, q3, color=color, alpha=0.15, linewidth=0, zorder=layer)
-                ax.plot(episodes, median, color=color, linewidth=line_width, label=label, zorder=layer)
+                ax.plot(episodes, median, color=color, linewidth=line_width, label=label, zorder=layer,
+                        linestyle=(dashes or {}).get(variant, "-"))
         draw_solved_line(ax, task)
         ax.set_xlim(0, None)
         ax.set_xlabel("training episodes (thousands)")
@@ -215,7 +218,7 @@ def figure_test_scores(results: dict, path: Path = FIGURES / "test_scores.png", 
     for ax, task in panels:
         variants = [variant for variant in VARIANTS if runs_of(results, task, variant)]
         draw_solved_line(ax, task)
-        ax.set_xlim(-0.6, len(variants) - 0.4)
+        ax.set_xlim(-0.55, len(variants) - 0.45)
         box = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
         x_diameter = marker_points / 72 * np.ptp(ax.get_xlim()) / box.width
         y_diameter = marker_points / 72 * np.ptp(ax.get_ylim()) / box.height
@@ -229,17 +232,18 @@ def figure_test_scores(results: dict, path: Path = FIGURES / "test_scores.png", 
         solved = [sum(run["solved"] for run in runs_of(results, task, v)) for v in variants]
         totals = [len(runs_of(results, task, v)) for v in variants]
         counts = [f"{n}/{total}" for n, total in zip(solved, totals, strict=True)]
-        labels = counts if names else [f"{TICK_LABELS[v]}\n{count}" for v, count in zip(variants, counts, strict=True)]
-        ax.set_xticks(range(len(variants)), labels, fontsize="x-small" if names else "small")
+        if names:
+            ax.set_xticks(range(len(variants)), [names[v] for v in variants], fontsize=6.8)
+            for position, count in enumerate(counts):
+                ax.text(position, 0.04 * TASKS[task].max_steps, count, ha="center", va="bottom",
+                        fontsize=6.8, color=SECONDARY_INK)
+        else:
+            labels = [f"{TICK_LABELS[v]}\n{count}" for v, count in zip(variants, counts, strict=True)]
+            ax.set_xticks(range(len(variants)), labels, fontsize="small")
         ax.grid(axis="x", visible=False)
     for ax, _ in panels[::columns]:
         ax.set_ylabel("mean return, 100 test episodes")
-    if names:
-        handles = [plt.Line2D([], [], marker="o", markersize=4, linestyle="none", color=VARIANTS[variant][0],
-                              label=name)
-                   for variant, name in names.items()]
-        fig.legend(handles=handles, loc="lower center", ncol=len(handles), bbox_to_anchor=(0.5, 0.98))
-    fig.subplots_adjust(hspace=0.55, wspace=0.35 if names else 0.22)
+    fig.subplots_adjust(hspace=0.55, wspace=0.22)
     save(fig, path)
 
 
@@ -274,6 +278,7 @@ ROBUSTNESS_SERIES = {
     "random-search": ("random search", BASELINE, "o", True),
     "reference, tuned on validation": ("classical controller, tuned on validation", INK, "D", True),
     "reference, a priori": ("classical controller, a priori settings", INK, "D", False),
+    "reference, tuned under perturbations": ("classical controller, tuned with perturbations", INK, "s", True),
 }
 
 
@@ -293,7 +298,7 @@ def figure_robustness() -> None:
                 low, middle, high = np.percentile(values, [25, 50, 75])
                 if len(values) > 1:
                     ax.plot([position + offset] * 2, [low, high], color=color, linewidth=1.6, zorder=2)
-                ax.plot(position + offset, middle, marker=marker, markersize=7 if marker == "o" else 6,
+                ax.plot(position + offset, middle, marker=marker, markersize={"o": 7, "D": 6, "s": 5.5}[marker],
                         color=color, markerfacecolor=color if filled else "white", markeredgewidth=1.4,
                         linestyle="none", zorder=3, label=label if position == 0 else None)
         draw_solved_line(ax, task)
@@ -493,7 +498,7 @@ def article_figures(results: dict) -> None:
         figure_test_scores(results, ARTICLE_FIGURES / "test_scores.pdf", columns=4, width=ARTICLE_TEXT_WIDTH / 4,
                            height=1.55, marker_points=2.6, names=ARTICLE_NAMES)
         figure_fitness(results, ARTICLE_FIGURES / "fitness_curves.pdf", width=ARTICLE_TEXT_WIDTH / 3, height=1.5,
-                       names=ARTICLE_NAMES, line_width=1.1)
+                       names=ARTICLE_NAMES, line_width=1.1, dashes=ARTICLE_DASHES)
 
 
 def figure_social_preview() -> None:

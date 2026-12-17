@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 benchmark() { python -m ga_nn benchmark "$@"; }
 
 python scripts/tune_classical.py
+python scripts/tune_classical.py --perturbed
 python scripts/tune.py setpoint
 python scripts/tune.py swingup --candidates 12 --finalists 3 --confirmation-runs 5
 python scripts/tune.py swingup-setpoint --candidates 0 --transfer-from setpoint swingup \
