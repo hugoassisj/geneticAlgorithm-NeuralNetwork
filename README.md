@@ -63,12 +63,14 @@ design per task.
   </tbody>
 </table>
 
-- On `CartPole-v1` a GA cannot be told apart from random search. Every method solves it in every run,
-  and in most runs one of the first 100 networks drawn at random already balances for all 500 steps.
+- On `CartPole-v1` a GA cannot be told apart from random search. 1.6 % of networks drawn at random
+  solve it, every method solves it in every run, and in most runs one of the first 100 random networks
+  already balances for all 500 steps.
 - On the three harder tasks random search solves none of its 90 runs, and every GA run scores higher
   than the random-search run with the same seed.
 - Mutation alone is enough: it is the only GA variant that solves all 120 of its runs, and where every
-  GA variant solves every run they are within 1 % of each other. With the initial, untuned settings,
+  GA variant solves every run they are within 1 % of each other. Crossover does pass on useful genes:
+  crossing with random genomes instead of the other parent solves only 14 of 30 runs on `swingup`. With the initial, untuned settings,
   exchanging whole neurons beat exchanging single weights on `swingup`, first in an exploratory
   comparison and then in a [preregistered](docs/PREREGISTRATION.md) test on 20 fresh runs per variant
   (Holm-adjusted p = 0.028). With tuned settings the difference is no longer significant.
@@ -146,7 +148,7 @@ results/main/*.json` prints the full statistics behind the table above.
 ```
 ga_nn/        the package: network, genetic algorithm, physics, tasks, training protocol, statistics,
               classical controllers, Gymnasium and MuJoCo replays, rendering, command line
-tests/        156 tests of the claims made in the paper
+tests/        157 tests of the claims made in the paper
 scripts/      experiments, tuning, robustness evaluation, figures
 results/      every run's raw record and trained controller
 models/       one trained controller per task, used by the examples above

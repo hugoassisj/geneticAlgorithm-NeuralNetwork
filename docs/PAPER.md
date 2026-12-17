@@ -14,7 +14,8 @@ was run 30 times per task and scored on held-out test episodes. Random search so
 reliably as the GA, usually with one of its first 100 random networks, but solved none of its 90 runs on
 the three harder tasks; every GA variant solved 22 to 30 of 30 runs of each. The GA did not need
 crossover: mutation alone was the only variant to solve all 120 of its runs, and wherever every variant
-solved every run their scores differed by less than 1 %. With the initial, untuned settings,
+solved every run their scores differed by less than 1 %. Crossing with random genomes instead of with
+the other parent did far worse, so crossover passes on useful genes. With the initial, untuned settings,
 neuron-level crossover outperformed gene-level crossover in a preregistered test on fresh runs. The
 evolved networks scored higher than the tuned classical controllers in 259 of 270 runs on the three
 harder tasks, but on the set-point tasks failed under sensor noise they had not been trained with;
@@ -24,7 +25,7 @@ all three present.
 ## 1. Introduction
 
 The cart-pole is one of the oldest benchmarks in learning control (Barto, Sutton & Anderson, 1983). Its
-`CartPole-v1` version in Gymnasium (Towers et al., 2024) is often the first task a new method is tried
+`CartPole-v1` version in Gymnasium (Towers et al., 2025) is often the first task a new method is tried
 on, including neuroevolution, the training of neural networks by evolutionary search instead of gradient
 descent (Montana & Davis, 1989; Whitley, Starkweather & Bogart, 1990; Stanley & Miikkulainen, 2002; Such
 et al., 2017). Two questions are easy to skip in such experiments. Is the task hard enough to tell a
@@ -197,6 +198,12 @@ different order. Gene-level crossover then mixes weights of unrelated neurons, t
 conventions* problem (Whitley et al., 1990; Stanley & Miikkulainen, 2002). Neuron-level crossover keeps
 each neuron's input weights together, although it does not align neurons between parents.
 
+**`ga:headless`** is a control for crossover, Jones's (1995) headless chicken test: each selected parent is
+crossed, neuron group by neuron group, with a fresh genome from the initialization distribution instead of
+with the other parent. It replaces as many genes as `ga:neuron` but carries no information between parents,
+so if crossover helped only by making large jumps, `ga:headless` would do as well. It uses the settings of
+`ga:neuron`.
+
 **`random-search`** keeps the two elites and replaces every other genome with a new one from the
 initialization distribution. It shares the network, the episode budget, the evaluation, the elitism and
 the model selection with the GA, so a difference between them comes from selection and variation, not
@@ -336,6 +343,8 @@ Methods are compared run by run on shared seeds:
 | E4 | robustness | all four | the controllers of E1, E3 and E5 under perturbations | — | — | `results/robustness.json` |
 | E5 | training under perturbations | all four | `ga:neuron` | 100–129 | 30 | `results/perturbed-training/` |
 | E6 | tuning study | `setpoint`, `swingup`, `swingup-setpoint` | all four | from 1000 | 3–10 per configuration | `results/tuning/` |
+| E7 | crossover control | `swingup` | `ga:headless` | 100–129 | 30 | `results/headless/` |
+| E8 | random networks | all four | networks drawn from the initialization distribution | — | 100 000 on `balance`, 10 000 on the others | `results/difficulty.json` |
 
 **History of the study.** An exploratory benchmark came first: 10 runs per method on run seeds 100–109
 (20 on `balance`, and `swingup-setpoint` with `ga:neuron` only), with the initial settings and a
@@ -382,6 +391,14 @@ dashed line the solved threshold; runs with equal scores overlap. Under each col
 that reached the threshold.*
 
 ### 4.1 `CartPole-v1` does not tell a GA from random search (RQ1)
+
+Of 100 000 networks drawn from the initialization distribution (E8), 1 598 solved `balance` on the test
+episodes (1.6 %, 95 % Wilson interval 1.5–1.7 %), and 1 097 scored 500 on every one of them. At that rate a
+group of 98 random networks contains a solver with probability 0.79. Earlier measurements agree: random
+weight guessing solved single-pole balancing in about 200 evaluations on average (Gomez, Schmidhuber &
+Miikkulainen, 2008), and more than 3 % of random networks solve `CartPole-v0` (Oller, Glasmachers & Cuccu,
+2020). None of the 10 000 random networks of each harder task solved it; the best scored 705.7 on
+`setpoint`, 97.4 on `swingup` and 199.6 on `swingup-setpoint`.
 
 Every run of every method solved the task, and 116 of the 120 returned networks scored the maximum of
 500 on all 100 test episodes. Random search was as fast as the GA: in 24 of its 30 runs, a network among
@@ -449,6 +466,15 @@ alone ran here with the `swingup` settings that its own tuning selected (Section
 comparison is between variants at their own settings. On each of the three tasks, neuron crossover had a
 higher mean score than gene crossover (+1.1, +23.6 and +1.9 points), but no difference was significant
 in the main benchmark.
+
+**Crossover control (E7).** Crossing with random genomes did far worse than crossing with the other
+parent. `ga:headless` solved 14 of 30 runs on `swingup`, with a median test score of 309.5 [289.9, 404.4].
+`ga:neuron` scored 81.3 points [47.7, 112.2] more ($A_{12}$ = 0.94) and solved 16 runs that `ga:headless`
+did not, against 3 the other way; `ga:gene` scored 57.7 [27.1, 87.0] more ($A_{12}$ = 0.85); every
+`ga:none` run scored above every `ga:headless` run. Adjusted over all ten pairs of the five methods on
+`swingup`, the three score differences have p ≤ 0.003 and the solved-run differences p = 0.022 (neuron),
+0.17 (gene) and < 0.001 (mutation only). `python -m ga_nn merge` of `results/main/swingup.json` and
+`results/headless/swingup.json`, followed by `python -m ga_nn summarize`, prints these comparisons.
 
 **Preregistered test (E2).** The exploratory benchmark had suggested that neuron crossover beats gene
 crossover on `swingup`. The hypotheses were committed before 20 fresh runs per variant were carried out,
@@ -598,10 +624,12 @@ test with untuned settings; in the main benchmark neuron crossover was ahead on 
 three harder tasks, but not significantly. But in the main benchmark the GA without crossover was the
 only variant to solve every run of every task, and where all variants solved every run they differed by
 less than 1 %. Such et al. (2017) found a GA with mutation only competitive with deep reinforcement
-learning on Atari games, for networks with millions of weights. Why crossover did not help here was not
-tested. One possibility is that under strong selection ($k = 8$) two parents are often good in different
-ways, so that their offspring inherit half of each and the function of neither, while a mutated copy
-stays close to one good parent.
+learning on Atari games, for networks with millions of weights. The headless chicken control (E7) shows
+that crossover is more than a large mutation here: replacing the other parent by a random genome cost 58
+to 81 points, so the genes a parent contributes are far better than random ones. Crossover still disrupted
+more than it helped. One possibility is that under strong selection ($k = 8$) two parents are often good in
+different ways, so that their offspring inherit half of each and the function of neither, while a mutated
+copy stays close to one good parent.
 
 **Tuning.** With the initial settings, the variants differed by up to 79 points of validation score on
 `swingup` (341.6 for `ga:gene`, 346.6 for `ga:neuron`, 420.8 for `ga:none`) and 66 on
@@ -673,7 +701,7 @@ and rerun. Runs 110–129 of `ga:neuron` on `swingup-setpoint` were run on three
 runs 118–120 and 127–129 of random search on two; scores and networks were identical.
 
 The study ran on 41 cloud machines of one kind (4-core x86-64 Linux, Python 3.13, NumPy 2.5, Gymnasium
-1.4) in about 125 CPU hours. One run takes from a few seconds (`balance`) to about 20 minutes
+1.4) in about 130 CPU hours. One run takes from a few seconds (`balance`) to about 20 minutes
 (`swingup-setpoint`, up to 37 minutes in the tuning study) on one core. Experiments were split across
 machines by method or by range of run seeds and combined with `python -m ga_nn merge`, which keeps the
 commit and versions of every part. Some machines had MuJoCo 4.1 and some 4.2; networks scored under 4.2
@@ -684,8 +712,9 @@ and re-scored under 4.1 gave identical returns.
 `CartPole-v1` is too easy to judge a search method by: networks drawn at random solve it. On three
 harder tasks, a GA trained small networks that solved 22 to 30 of 30 runs per variant and outscored
 tuned LQR and energy-based controllers in 259 of 270 runs, while random search at the same budget solved
-none of 90. Crossover was not needed. Mutation alone was the most reliable variant, and of the two
-crossovers, exchanging whole neurons was the better one in a preregistered test. Nominal scores
+none of 90. Crossover was not needed. Mutation alone was the most reliable variant; crossover passed on
+useful genes, as a control with random partners showed, but not enough to pay for its disruption; and of
+the two crossovers, exchanging whole neurons was the better one in a preregistered test. Nominal scores
 overstate the evolved networks as controllers: trained without perturbations they fail under sensor
 noise on the set-point tasks, and training under perturbations made them robust, at some cost in nominal
 score. Tuning the settings of every method on validation episodes mattered more than the choice of GA
@@ -716,10 +745,14 @@ variant.
   Cognitive and Neural Studies (Coneural), Cluj-Napoca, Romania.
 - Goldberg, D. E., & Deb, K. (1991). A comparative analysis of selection schemes used in genetic
   algorithms. *Foundations of Genetic Algorithms*, 1, 69–93.
+- Gomez, F., Schmidhuber, J., & Miikkulainen, R. (2008). Accelerated neural evolution through cooperatively
+  coevolved synapses. *Journal of Machine Learning Research*, 9, 937–965.
 - Henderson, P., Islam, R., Bachman, P., Pineau, J., Precup, D., & Meger, D. (2018). Deep reinforcement
   learning that matters. *Proceedings of the AAAI Conference on Artificial Intelligence*, 32(1).
 - Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of
   Statistics*, 6(2), 65–70.
+- Jones, T. (1995). Crossover, macromutation, and population-based search. *Proceedings of the Sixth
+  International Conference on Genetic Algorithms*, 73–80.
 - LeCun, Y., Bottou, L., Orr, G. B., & Müller, K.-R. (1998). Efficient BackProp. In *Neural Networks:
   Tricks of the Trade*, Lecture Notes in Computer Science 1524, 9–50. Springer.
 - Mania, H., Guy, A., & Recht, B. (2018). Simple random search of static linear policies is competitive
@@ -728,6 +761,9 @@ variant.
   percentages. *Psychometrika*, 12(2), 153–157.
 - Montana, D. J., & Davis, L. (1989). Training feedforward neural networks using genetic algorithms.
   *Proceedings of the 11th International Joint Conference on Artificial Intelligence*, 762–767.
+- Oller, D., Glasmachers, T., & Cuccu, G. (2020). Analyzing reinforcement learning benchmarks with random
+  weight guessing. *Proceedings of the 19th International Conference on Autonomous Agents and Multiagent
+  Systems*, 975–982.
 - Stanley, K. O., & Miikkulainen, R. (2002). Evolving neural networks through augmenting topologies.
   *Evolutionary Computation*, 10(2), 99–127.
 - Such, F. P., Madhavan, V., Conti, E., Lehman, J., Stanley, K. O., & Clune, J. (2017). *Deep
@@ -740,8 +776,9 @@ variant.
   Conference on Intelligent Robots and Systems*, 23–30.
 - Todorov, E., Erez, T., & Tassa, Y. (2012). MuJoCo: a physics engine for model-based control. *IEEE/RSJ
   International Conference on Intelligent Robots and Systems*, 5026–5033.
-- Towers, M., Kwiatkowski, A., Terry, J., Balis, J. U., De Cola, G., Deleu, T., et al. (2024).
-  *Gymnasium: a standard interface for reinforcement learning environments*. arXiv:2407.17032.
+- Towers, M., Kwiatkowski, A., Balis, J., De Cola, G., Deleu, T., Goulão, M., et al. (2025). Gymnasium:
+  a standard interface for reinforcement learning environments. *Advances in Neural Information Processing
+  Systems 38, Datasets and Benchmarks Track*. arXiv:2407.17032.
 - Vargha, A., & Delaney, H. D. (2000). A critique and improvement of the CL common language effect size
   statistics of McGraw and Wong. *Journal of Educational and Behavioral Statistics*, 25(2), 101–132.
 - Whitley, D., Starkweather, T., & Bogart, C. (1990). Genetic algorithms and neural networks: optimizing
@@ -751,7 +788,7 @@ variant.
 
 ## Appendix A. Verification
 
-The test suite (`pytest`, 156 tests) checks the claims of Section 2:
+The test suite (`pytest`, 157 tests) checks the claims of Section 2:
 
 | claim | checked by |
 |---|---|
@@ -760,7 +797,7 @@ The test suite (`pytest`, 156 tests) checks the claims of Section 2:
 | the integrators behave as described | RK4 and semi-implicit Euler conserve energy, explicit Euler injects it (`test_physics`) |
 | episodes are reproducible and independent | the same seed gives the same episode; enabling a perturbation leaves the other random streams unchanged; push frequency and size match their settings (`test_tasks`) |
 | vectorization changes nothing | the batched rollout equals one network and one episode at a time with every perturbation on; the batched forward pass equals per-network passes (`test_simulate`, `test_network`) |
-| the operators are the ones specified | tournament win frequencies match $\binom{r-1}{k-1}/\binom{n}{k}$; crossover only rearranges parental genes per locus; neuron crossover never splits a neuron; mutation rate and step size; elites are never mutated; ties keep incumbents (`test_ga`) |
+| the operators are the ones specified | tournament win frequencies match $\binom{r-1}{k-1}/\binom{n}{k}$; crossover only rearranges parental genes per locus; neuron crossover never splits a neuron; the headless control keeps whole neurons of one parent and draws the others at random; mutation rate and step size; elites are never mutated; ties keep incumbents (`test_ga`) |
 | the initialization is as stated | unit-variance pre-activations; neuron groups cover exactly each neuron's incoming weights and bias (`test_network`) |
 | the protocol cannot leak test data | disjoint seed ranges; the returned network is the best validated one; the episode budget is counted exactly (`test_train`) |
 | the classical controllers are correct | the Riccati solution satisfies the equation and equals the converged recursion; the closed loop is stable for the nominal and every corner of the randomized physics; energy pumping never removes energy below the upright level; the LQR scores like the equivalent linear network (`test_reference`) |

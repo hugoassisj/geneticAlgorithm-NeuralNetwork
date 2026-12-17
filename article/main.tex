@@ -13,7 +13,6 @@
 \newcommand{\gam}{GA-M}
 \newcommand{\gah}{GA-H}
 \newcommand{\rs}{RS}
-\newcommand{\XX}[1]{\textbf{[#1]}}
 \newcommand{\ci}[2]{\,[#1,\,#2]}
 
 \begin{document}
@@ -27,14 +26,15 @@
 \maketitle
 
 \begin{abstract}
-Balancing the cart-pole is often the first task on which a neuroevolution method is tried, yet about one
-network in 60 drawn at random already solves Gymnasium's \task{CartPole-v1}. We evolve small neural-network
-controllers with a genetic algorithm (GA) on this task and on three harder ones: tracking a moving set-point,
-swinging the pole up from hanging, and swinging up followed by tracking. Three GA variants, with neuron-level,
-weight-level or no crossover, are compared with random search at the same evaluation budget and with
-linear-quadratic and energy-based controllers, each tuned on validation episodes and scored over 30 runs on
-held-out test episodes. Random search solves \task{CartPole-v1} as reliably as the GA but none of its 90 runs on
-the harder tasks, where each GA variant solves 22 to 30 of 30. Mutation alone is the most reliable variant, and
+Balancing the cart-pole is often the first task on which a neuroevolution method is tried, yet 1.6\% of networks
+drawn at random already solve Gymnasium's \task{CartPole-v1}. We evolve small neural-network controllers with a
+genetic algorithm (GA) on this task and on three harder ones: tracking a moving set-point, swinging the pole up
+from hanging, and swinging up followed by tracking. Three GA variants, with neuron-level, weight-level or no
+crossover, are compared with random search at the same evaluation budget and with linear-quadratic and
+energy-based controllers, each tuned on validation episodes and scored over 30 runs on held-out test episodes.
+Random search solves \task{CartPole-v1} as reliably as the GA but none of its 90 runs on the harder tasks, where
+each GA variant solves 22 to 30 of 30. Mutation alone is the most reliable variant. Crossover passes on useful
+genes, since crossing with random genomes instead does far worse, but it does not pay for its disruption;
 neuron-level crossover beats weight-level crossover only in a preregistered test. The evolved networks outscore
 the tuned classical controllers in 259 of 270 runs, yet fail under small sensor noise. Trained under pushes,
 randomized physics and noise, they lose at most 13\% of their score and match or beat the classical controllers
@@ -161,9 +161,10 @@ task & start & inputs & steps & solved & budget \\
 \task{swingup} & hanging & $x, \dot x, \cos\theta, \sin\theta, \dot\theta$ & 500 & 350 & 600\,000 \\
 \task{swingup-setpoint} & hanging & as above, $x - x^{*}$ & 1000 & 700 & 800\,000 \\
 \bottomrule
-\multicolumn{6}{@{}p{0.96\columnwidth}@{}}{\scriptsize Episodes end early when the cart leaves the track and, on
-the upright tasks, when $|\theta| > 12^\circ$. Budget: training episodes per run.}
 \end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\scriptsize Episodes end early when the cart leaves the track and, on
+the upright tasks, when $|\theta| > 12^\circ$. Budget: training episodes per run.}
 \end{table}
 
 \textit{Perturbations} are off unless stated: pushes on the cart with probability 0.02 per step, each a one-step
@@ -303,19 +304,20 @@ task & method & solved & median & IQM \\
  & \rs & 0 & 254.8\ci{245.4}{261.5} & 253.9 \\
  & classical & & 818.3 & \\
 \bottomrule
-\multicolumn{5}{@{}p{0.96\columnwidth}@{}}{\scriptsize Solved: runs of 30 that reached the threshold. Median test
-score with its 95\% bootstrap interval, and IQM. Classical: the tuned design, a single deterministic controller.}
 \end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\scriptsize Solved: runs of 30 that reached the threshold. Median test
+score with its 95\% bootstrap interval, and IQM. Classical: the tuned design, a single deterministic controller.}
 \end{table}
 
 \subsection{\task{CartPole-v1} does not tell a GA from random search}\label{sec:random}
 
-Of the 100\,000 random networks, \XX{N} (\XX{p}\%, 95\% interval \XX{lo}--\XX{hi}\%) solved \task{balance} on
-the test episodes, and \XX{M} scored 500 on every one. In E1 every run of every method solved the task, and 116
-of the 120 returned networks scored 500 on all 100 test episodes. Random search was as fast as the GA: in 24 of
-its 30 runs a network among the first 98 already scored 500 on validation at the first checkpoint, as in 22 to 24
-runs of each GA variant. None of the 30\,000 random networks solved any of the harder tasks; the best scored
-\XX{a}, \XX{b} and \XX{c}, against thresholds of 850, 350 and 700.
+Of the 100\,000 random networks, 1598 (1.6\%, 95\% interval 1.5--1.7\%) solved \task{balance}, and 1097
+scored 500 on every test episode. At that rate, a population of 98 random networks contains a solver with
+probability 0.79. In E1, every run of every method solved the task, and in 24 of its 30 runs random search had
+a network among its first 98 that already scored 500 on validation at the first checkpoint, as in 22 to 24 runs
+of each GA variant. None of the 30\,000 random networks solved a harder task: the best scored 706, 97 and 200,
+against thresholds of 850, 350 and 700.
 
 \subsection{On the harder tasks the GA leaves random search behind}
 
@@ -353,7 +355,10 @@ after a median of 137\,000 episodes against 186\,300 for \gan{} and 230\,300 for
 \task{swingup-setpoint} all variants solved every run and lie within 0.6\% of each other; \gan{} scored
 3.9\ci{1.0}{6.7} more than \gam{} (adjusted $p = 0.038$), with \gam{} running its own settings.
 
-\XX{headless result paragraph}
+The headless chicken control (E7) did far worse than either crossover. \gah{} solved 14 of 30 runs on
+\task{swingup}, with a median of 309.5; \gan{} scored 81.3\ci{47.7}{112.2} points more ($A_{12} = 0.94$) and
+\gag{} 57.7\ci{27.1}{87.0} more, and every \gam{} run scored above every \gah{} run (adjusted $p \le 0.003$,
+over all ten pairs of the five methods on \task{swingup}).
 
 Neuron crossover had the higher mean of the two crossovers on all three harder tasks (+1.1, +23.6 and +1.9
 points), but no difference was significant in E1 (on \task{swingup}, +23.6\ci{-0.7}{49.7}, adjusted $p =
@@ -411,10 +416,11 @@ task & controller & nominal & push & physics & noise & all \\
  & a priori & 697.8 & 625.8 & 441.3 & 655.0 & 323.2 \\
  & tuned & 818.3 & 692.6 & 394.6 & 650.7 & 260.5 \\
 \bottomrule
-\multicolumn{7}{@{}p{0.96\columnwidth}@{}}{\scriptsize Pushes, randomized physics, sensor noise and all three
+\end{tabular}
+\par\smallskip
+\parbox{\columnwidth}{\scriptsize Pushes, randomized physics, sensor noise and all three
 together. \gan$^{\dagger}$: trained under all three (E5). A priori and tuned: the classical designs, which are
 identical on \task{balance}.}
-\end{tabular}
 \end{table}
 
 \section{Discussion}
@@ -426,7 +432,9 @@ of Mania et al.~\cite{mania2018simple}.
 
 Of the two crossovers, exchanging whole neurons was the better, as the competing conventions argument predicts.
 Yet the GA without crossover was the only variant to solve every run, and where all variants solved every run they
-differed by less than 1\%. \XX{headless interpretation.} Such et al.~\cite{such2017deep} also found a mutation-only
+differed by less than 1\%. Crossing with a random genome instead of the other parent cost 58 to 81 points, so the genes that
+a parent contributes are far better than random ones, and crossover is more than a large mutation. It still
+disrupted more than it helped: a mutated copy, which stays close to one good parent, did better. Such et al.~\cite{such2017deep} also found a mutation-only
 GA competitive, on networks with millions of weights. Tuning mattered more than the variant: before it, the
 variants differed by up to 79 points of validation score on \task{swingup}, after it by at most 5.
 
@@ -448,7 +456,6 @@ random search at the same budget solved none of 90. Crossover was not needed, an
 networks until they were trained under perturbations. Stronger baselines, such as model predictive control and
 gradient-based reinforcement learning, and physical hardware are the natural next steps.
 
-\IEEEtriggeratref{40}
 \bibliographystyle{IEEEtran}
 \bibliography{IEEEabrv,references}
 
