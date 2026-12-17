@@ -182,25 +182,48 @@ def figure_fitness(results: dict) -> None:
     save(fig, "fitness_curves.png")
 
 
+def swarm_offsets(values: np.ndarray, x_diameter: float, y_diameter: float, half_width: float) -> np.ndarray:
+    slots = [0.0] + [sign * k * x_diameter for k in range(1, int(half_width / x_diameter) + 1) for sign in (1, -1)]
+    placed: list[tuple[float, float]] = []
+    offsets = np.zeros(len(values))
+    for index in np.argsort(values, kind="stable"):
+        y = values[index]
+
+        def clearance(x: float) -> float:
+            return min((((x - px) / x_diameter) ** 2 + ((y - py) / y_diameter) ** 2 for px, py in placed),
+                       default=np.inf)
+
+        offsets[index] = next((x for x in slots if clearance(x) >= 1), max(slots, key=clearance))
+        placed.append((offsets[index], y))
+    return offsets
+
+
 def figure_test_scores(results: dict) -> None:
-    jitter = np.random.default_rng(0)
+    marker_points = 5.0
     fig, panels = small_multiples(results, 3.6)
     for ax, task in panels:
         variants = [variant for variant in VARIANTS if runs_of(results, task, variant)]
+        draw_solved_line(ax, task)
+        ax.set_xlim(-0.6, len(variants) - 0.4)
+        box = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
+        x_diameter = marker_points / 72 * np.ptp(ax.get_xlim()) / box.width
+        y_diameter = marker_points / 72 * np.ptp(ax.get_ylim()) / box.height
         for position, variant in enumerate(variants):
             scores = np.array([run["test_score"] for run in runs_of(results, task, variant)])
-            offsets = jitter.uniform(-0.18, 0.18, size=len(scores))
-            ax.scatter(position + offsets, scores, s=36, color=VARIANTS[variant][0], edgecolor="white",
-                       linewidth=1, zorder=3)
-            ax.plot([position - 0.3, position + 0.3], [np.median(scores)] * 2, color=INK, linewidth=2, zorder=4)
-        draw_solved_line(ax, task)
-        ax.set_xticks(range(len(variants)), [TICK_LABELS[v] for v in variants], fontsize=8)
-        ax.set_xlim(-0.6, len(variants) - 0.4)
+            offsets = swarm_offsets(scores, x_diameter, y_diameter, half_width=0.36)
+            ax.scatter(position + offsets, scores, s=marker_points ** 2, color=VARIANTS[variant][0],
+                       edgecolor="white", linewidth=0.6, zorder=3)
+            ax.plot([position - 0.48, position + 0.48], [np.median(scores)] * 2, color=INK, linewidth=1.6, zorder=2)
+        solved = [sum(run["solved"] for run in runs_of(results, task, v)) for v in variants]
+        totals = [len(runs_of(results, task, v)) for v in variants]
+        ax.set_xticks(range(len(variants)), [f"{TICK_LABELS[v]}\n{n}/{total}"
+                                             for v, n, total in zip(variants, solved, totals, strict=True)], fontsize=8)
         ax.grid(axis="x", visible=False)
     panels[0][0].set_ylabel("mean return, 100 test episodes")
-    caption(fig, "One dot per independent run (the same seeds for every variant); black bar: median; dashed: solved "
-            "threshold. The first three columns are GA variants. Test episodes are never used for training or "
-            "model selection.", -0.12)
+    caption(fig, "One dot per independent run, with the same seeds for every variant; runs with equal scores overlap, "
+            "and the count under each column is the number of runs that solved the task. Black bar: median; dashed: "
+            "solved threshold. The first three columns are GA variants. Test episodes are "
+            "never used for training or model selection.", -0.12)
     save(fig, "test_scores.png")
 
 
@@ -220,7 +243,7 @@ def figure_runtime(results: dict) -> None:
                     where="post", color=color, linewidth=2, label=label)
         ax.set(xlim=(0, budget), ylim=(0, 1.02), xlabel="episodes simulated")
         ax.set_title(task, loc="left")
-        ax.xaxis.set_major_formatter(lambda value, _: f"{value / 1e3:.0f}k")
+        ax.xaxis.set_major_formatter(lambda value, _: f"{value / 1e3:.0f}k" if value else "0")
     axes[0][0].set_ylabel("fraction of runs")
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.1))
