@@ -12,9 +12,11 @@ CART_WIDTH, CART_HEIGHT, WHEEL_RADIUS = 0.5, 0.22, 0.05
 TRACK_HEIGHT = -CART_HEIGHT / 2 - 2 * WHEEL_RADIUS
 PUSH_VISIBLE_STEPS = 12
 FORCE_ARROW_METERS_PER_NEWTON = 0.05
+SMALLEST_DRAWN_FORCE = 0.5
+ARROW_GAP = 0.05
 PUSH_ARROW_METERS_PER_NEWTON = 0.02
 INK, SECONDARY_INK, TRACK_COLOR = "#191919", "#666666", "#bdbdbd"
-CART_COLOR, POLE_COLOR, FORCE_COLOR, TARGET_COLOR, PUSH_COLOR = INK, "#257de0", "#e76624", SECONDARY_INK, "#ec4647"
+CART_COLOR, POLE_COLOR, FORCE_COLOR, TARGET_COLOR, PUSH_COLOR = INK, "#257de0", "#e76624", SECONDARY_INK, "#009e7e"
 
 
 class CartPoleDrawing:
@@ -25,7 +27,7 @@ class CartPoleDrawing:
         self.pole_length = 2.0 * pole_half_length
         limit = physics.TRACK_LIMIT
         ax.set_xlim(-limit - 0.4, limit + 0.4)
-        ax.set_ylim(-self.pole_length - 0.12, self.pole_length + 0.3)
+        ax.set_ylim(-self.pole_length - 0.3, self.pole_length + 0.3)
         ax.set_aspect("equal")
         ax.grid(False)
         ax.set_yticks([])
@@ -55,7 +57,7 @@ class CartPoleDrawing:
         self.pole, = ax.plot([0, 0], [0, self.pole_length], color=POLE_COLOR, linewidth=5,
                              solid_capstyle="round", zorder=4)
         self.axle, = ax.plot([0], [0], "o", markerfacecolor="white", markeredgecolor=INK, markersize=5, zorder=5)
-        self.arrows = []
+        self.transient = []
         self.caption = ax.text(1.0, 1.02, "", transform=ax.transAxes, ha="right", va="bottom", fontsize=9,
                                color=SECONDARY_INK)
 
@@ -69,21 +71,25 @@ class CartPoleDrawing:
         self.target_line.set_xdata([target, target])
         self.target_marker.set_xdata([target])
         self.target_label.set_x(target)
-        for arrow in self.arrows:
-            arrow.remove()
-        self.arrows = []
-        if force:
+        for artist in self.transient:
+            artist.remove()
+        self.transient = []
+        if abs(force) >= SMALLEST_DRAWN_FORCE:
             length = FORCE_ARROW_METERS_PER_NEWTON * force
-            head = min(0.07, 0.6 * abs(length))
-            self.arrows.append(self.ax.arrow(
-                x, TRACK_HEIGHT - 0.3, length, 0.0, width=0.025, head_width=0.09 * head / 0.07 + 0.025,
-                head_length=head, color=FORCE_COLOR, length_includes_head=True, zorder=2))
+            head = min(0.08, 0.6 * abs(length))
+            self.transient.append(self.ax.arrow(
+                x + np.sign(force) * (CART_WIDTH / 2 + ARROW_GAP), 0.0, length, 0.0, width=0.03,
+                head_width=0.1 * head / 0.08 + 0.03, head_length=head, color=FORCE_COLOR,
+                length_includes_head=True, zorder=2))
         if push:
             length = PUSH_ARROW_METERS_PER_NEWTON * push
-            tail = x - np.sign(push) * CART_WIDTH / 2 - length
-            self.arrows.append(self.ax.arrow(
-                tail, 0.0, length, 0.0, width=0.05, head_width=0.15, head_length=0.1, color=PUSH_COLOR,
-                length_includes_head=True, zorder=6))
+            tail = x - np.sign(push) * (CART_WIDTH / 2 + ARROW_GAP) - length
+            height = CART_HEIGHT / 2 + 0.1
+            self.transient.append(self.ax.arrow(
+                tail, height, length, 0.0, width=0.05, head_width=0.15, head_length=0.1,
+                color=PUSH_COLOR, length_includes_head=True, zorder=6))
+            self.transient.append(self.ax.text(tail + length / 2, height + 0.1, "push", ha="center", va="bottom",
+                                               fontsize=8, color=PUSH_COLOR, zorder=6))
         self.caption.set_text(caption)
 
 
