@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hugoassisj/geneticAlgorithm-NeuralNetwork/actions/workflows/tests.yml"><img src="https://github.com/hugoassisj/geneticAlgorithm-NeuralNetwork/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <a href="https://github.com/hugoassisj/neuroevolution-cartpole/actions/workflows/tests.yml"><img src="https://github.com/hugoassisj/neuroevolution-cartpole/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
   <img src="https://img.shields.io/badge/python-3.10%E2%80%933.13-3776ab?logo=python&logoColor=white" alt="Python 3.10–3.13">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT license"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/badge/lint-ruff-d7ff64?logo=ruff&logoColor=black" alt="linted with Ruff"></a>
@@ -121,8 +121,8 @@ affordable.
 ## Quick start
 
 ```bash
-git clone https://github.com/hugoassisj/geneticAlgorithm-NeuralNetwork.git
-cd geneticAlgorithm-NeuralNetwork
+git clone https://github.com/hugoassisj/neuroevolution-cartpole.git
+cd neuroevolution-cartpole
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
