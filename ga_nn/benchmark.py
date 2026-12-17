@@ -427,7 +427,7 @@ def merge_record_files(paths: Sequence[Path], output: Path) -> None:
             if variants.setdefault(name, config) != config:
                 raise ValueError(f"{path}: variant {name!r} has other settings than in an earlier file")
         if "environments" not in part and "environment" not in part:
-            raise ValueError(f"{path} records no environment; only benchmark files written since version 2.0 merge")
+            raise ValueError(f"{path} records no environment, so it cannot be merged")
         test_episodes.add(part.get("test_episodes", DEFAULT_TEST_EPISODES))
         runs += part["runs"]
         environments += part.get("environments") or [{

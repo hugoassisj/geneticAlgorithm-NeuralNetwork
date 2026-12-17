@@ -158,5 +158,4 @@ docs/         the full report, the preregistration and the figures
 
 ## License and citation
 
-MIT, see [LICENSE](LICENSE). To cite this work, see [CITATION.cff](CITATION.cff). Version 2.0 is a
-rewrite of the 2020 original.
+MIT, see [LICENSE](LICENSE). To cite this work, see [CITATION.cff](CITATION.cff).
