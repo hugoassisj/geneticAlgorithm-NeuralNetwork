@@ -12,16 +12,16 @@ python scripts/tune.py swingup-setpoint --candidates 0 --transfer-from setpoint 
 for variant in ga:gene ga:none; do
     python scripts/tune.py setpoint --variant "$variant"
     python scripts/tune.py swingup --variant "$variant" --candidates 12 --finalists 3 --confirmation-runs 5
+    python scripts/tune.py swingup-setpoint --variant "$variant" --candidates 0 --transfer-from setpoint swingup \
+        --screening-runs 5 --confirmation-runs 0 --finalists 2
 done
 python scripts/tune.py setpoint swingup swingup-setpoint --variant random-search \
     --screening-runs 3 --confirmation-runs 4 --finalists 2
 
-for task in balance setpoint swingup; do
+for task in balance setpoint swingup swingup-setpoint; do
     benchmark --task "$task" --runs 30 --first-seed 100 \
         --output "results/main/$task.json" --save-models results/main/models
 done
-benchmark --task swingup-setpoint --runs 30 --first-seed 100 --variants ga:neuron random-search \
-    --output results/main/swingup-setpoint.json --save-models results/main/models
 
 for task in balance setpoint swingup; do
     benchmark --task "$task" --runs 30 --first-seed 100 --variants ga:neuron \
