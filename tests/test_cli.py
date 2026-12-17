@@ -156,7 +156,8 @@ def test_an_interrupted_benchmark_resumes_where_it_stopped(tmp_path, capsys):
     journal = benchmark.journal_path(resumed)
     variants = cli.benchmark_variants(cli.build_parser().parse_args([*common, "--output", str(resumed)]))
     environment_now = benchmark.environment()
-    benchmark.open_journal(journal, variants, environment_now)
+    protocol = {"first_seed": 0, "runs": 2, "test_episodes": 3}
+    benchmark.open_journal(journal, variants, protocol, environment_now)
     first = benchmark.run_benchmark({"ga:neuron": variants["ga:neuron"]}, 1, test_episodes=3, workers=1,
                                     first_seed=0, progress=None)
     benchmark.append_to_journal(journal, first[0])
@@ -169,6 +170,34 @@ def test_an_interrupted_benchmark_resumes_where_it_stopped(tmp_path, capsys):
     untimed = [dataclasses.replace(record, seconds=0.0) for record in benchmark.load_records(resumed)]
     assert untimed == [dataclasses.replace(record, seconds=0.0) for record in benchmark.load_records(fresh)]
 
-    benchmark.open_journal(journal, variants, environment_now)
+    benchmark.open_journal(journal, variants, protocol, environment_now)
     with pytest.raises(ValueError, match="delete it to start over"):
-        benchmark.open_journal(journal, {"ga:neuron": variants["random-search"]}, environment_now)
+        benchmark.open_journal(journal, {"ga:neuron": variants["random-search"]}, protocol, environment_now)
+    with pytest.raises(ValueError, match="delete it to start over"):
+        benchmark.open_journal(journal, variants, {**protocol, "test_episodes": 100}, environment_now)
+
+
+def test_a_run_cut_off_while_being_written_does_not_hide_the_runs_after_it(tmp_path):
+    arguments = ["benchmark", "--task", "balance", "--generations", "2", "--population", "6", "--episodes", "1",
+                 "--validation-episodes", "3", "--max-steps", "50", "--variants", "ga:neuron"]
+    variants = cli.benchmark_variants(cli.build_parser().parse_args(arguments))
+    records = benchmark.run_benchmark(variants, 2, test_episodes=3, workers=1, progress=None)
+    journal = tmp_path / "run.partial.jsonl"
+    protocol = {"first_seed": 0, "runs": 2, "test_episodes": 3}
+    environment_now = benchmark.environment()
+    benchmark.open_journal(journal, variants, protocol, environment_now)
+    benchmark.append_to_journal(journal, records[0])
+    with journal.open("a") as file:
+        file.write('{"variant": "ga:neuron", "trunc')
+    benchmark.open_journal(journal, variants, protocol, environment_now)
+    benchmark.append_to_journal(journal, records[1])
+    assert benchmark.open_journal(journal, variants, protocol, environment_now)[1] == records
+
+
+def test_overrides_that_would_give_the_variants_different_budgets_are_refused():
+    parser = cli.build_parser()
+    with pytest.raises(ValueError, match="different numbers of episodes"):
+        cli.benchmark_variants(parser.parse_args(["benchmark", "--task", "setpoint", "--generations", "10"]))
+    same = cli.benchmark_variants(parser.parse_args(["benchmark", "--task", "setpoint", "--generations", "10",
+                                                     "--population", "20", "--episodes", "2"]))
+    assert len({cli.episode_budget(config) for config in same.values()}) == 1

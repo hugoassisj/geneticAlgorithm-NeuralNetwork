@@ -93,13 +93,16 @@ def resume(path: Path, configs: list[dict], environment_now: dict) -> tuple[dict
     started = json.loads(header)
     if started["configs"] != configs or started["environment"]["code_version"] != environment_now["code_version"]:
         raise SystemExit(f"{path} holds runs of other configurations or another code version; delete it to start over")
-    done = {}
+    done, kept = {}, [header]
     for line in lines:
         try:
             run = json.loads(line)
         except json.JSONDecodeError:
             break
         done[run["config"], run["seed"]] = run
+        kept.append(line)
+    if len(kept) <= len(lines):
+        path.write_text("\n".join(kept) + "\n")
     print(f"resuming from {path.relative_to(ROOT)}: {len(done)} runs already done", flush=True)
     return started["environment"], done
 
