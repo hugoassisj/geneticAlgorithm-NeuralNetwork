@@ -122,9 +122,9 @@ def test_benchmarks_run_on_several_machines_merge_into_one_paired_record(tmp_pat
     common = ["benchmark", "--task", "balance", "--generations", "2", "--population", "6", "--episodes", "1",
               "--validation-episodes", "3", "--test-episodes", "3", "--max-steps", "50", "--workers", "1"]
     parts = {
+        "random": ["--variants", "random-search", "--runs", "3", "--first-seed", "0"],
         "ga-0-1": ["--variants", "ga:neuron", "--runs", "2", "--first-seed", "0"],
         "ga-2": ["--variants", "ga:neuron", "--runs", "1", "--first-seed", "2"],
-        "random": ["--variants", "random-search", "--runs", "3", "--first-seed", "0"],
     }
     for name, options in parts.items():
         assert cli.main([*common, *options, "--output", str(tmp_path / f"{name}.json")]) == 0
@@ -134,7 +134,8 @@ def test_benchmarks_run_on_several_machines_merge_into_one_paired_record(tmp_pat
     assert [(run["variant"], run["seed"]) for run in record["runs"]] == [
         ("ga:neuron", 0), ("ga:neuron", 1), ("ga:neuron", 2),
         ("random-search", 0), ("random-search", 1), ("random-search", 2)]
-    assert [part["seeds"] for part in record["environments"]] == [[0, 1], [2], [0, 1, 2]]
+    assert list(record["variants"]) == ["ga:neuron", "random-search"]
+    assert [part["seeds"] for part in record["environments"]] == [[0, 1, 2], [0, 1], [2]]
     capsys.readouterr()
     assert cli.main(["summarize", str(merged)]) == 0
     assert "| ga:neuron vs random-search |" in capsys.readouterr().out

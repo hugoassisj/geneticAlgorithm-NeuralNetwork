@@ -277,7 +277,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_training_options(benchmark_parser)
     benchmark_parser.add_argument("--runs", type=positive_int, default=10, help="independent runs per variant")
     benchmark_parser.add_argument("--first-seed", type=int, default=0)
-    benchmark_parser.add_argument("--variants", nargs="+", default=["ga:neuron", "ga:gene", "ga:none", "random-search"],
+    benchmark_parser.add_argument("--variants", nargs="+", default=list(benchmark.VARIANT_ORDER),
                                   help="METHOD[:CROSSOVER] entries to compare")
     benchmark_parser.add_argument("--workers", type=positive_int, help="parallel processes (default: all CPUs)")
     benchmark_parser.add_argument("--output", type=Path, help="default: results/<task>.json")
