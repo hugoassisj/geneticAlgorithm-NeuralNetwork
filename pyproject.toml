@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ga-nn"
+version = "2.0.0"
+description = "Neuroevolution of cart-pole controllers (balance, set-point tracking, swing-up) with a genetic algorithm, validated against Gymnasium and MuJoCo."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Hugo Assis Juste" }]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "matplotlib>=3.6",
+    "gymnasium>=0.29",
+    "mujoco>=3.0",
+]
+keywords = ["genetic algorithm", "neuroevolution", "neural network", "cart-pole", "swing-up", "control"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.5"]
+
+[project.scripts]
+ga-nn = "ga_nn.cli:main"
+
+[project.urls]
+Repository = "https://github.com/hugoassisj/geneticAlgorithm-NeuralNetwork"
+
+[tool.setuptools]
+packages = ["ga_nn"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF"]
+ignore = ["E741", "RUF001", "RUF002", "RUF003"]
