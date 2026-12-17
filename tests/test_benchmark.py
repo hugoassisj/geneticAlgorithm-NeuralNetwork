@@ -154,3 +154,8 @@ def test_identical_paired_results_have_no_detectable_difference():
     pairs = [(record("a", seed, 500.0, True), record("b", seed, 500.0, True)) for seed in range(10)]
     comparison = benchmark.compare("a", "b", pairs)
     assert comparison.detectable_difference is None and comparison.score_p_value == 1.0
+
+
+def test_tiny_p_values_are_shown_as_a_bound():
+    assert benchmark.p_value(0.00002) == "<0.001"
+    assert benchmark.p_value(0.0391) == "0.039"
