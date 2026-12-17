@@ -11,9 +11,9 @@ variants, with neuron-level, gene-level or no crossover, were compared with rand
 evaluation budget and with linear-quadratic and energy-based controllers. Except on `CartPole-v1`, which
 every method solves, the settings of every method were tuned on validation episodes; each search method
 was run 30 times per task and scored on held-out test episodes. Random search solves `CartPole-v1` as
-reliably as the GA, usually with one of its first 100 random networks, but none of its 90 runs on the
-three harder tasks; every GA variant solved 22 to 30 of 30 runs of each. Crossover was not what made the
-GA work: mutation alone was the only variant to solve all 120 of its runs, and wherever every variant
+reliably as the GA, usually with one of its first 100 random networks, but solved none of its 90 runs on
+the three harder tasks; every GA variant solved 22 to 30 of 30 runs of each. The GA did not need
+crossover: mutation alone was the only variant to solve all 120 of its runs, and wherever every variant
 solved every run their scores differed by less than 1 %. With the initial, untuned settings,
 neuron-level crossover outperformed gene-level crossover in a preregistered test on fresh runs. The
 evolved networks scored higher than the tuned classical controllers in 259 of 270 runs on the three
@@ -44,7 +44,8 @@ The questions are:
 
 - **RQ1.** Does `CartPole-v1` distinguish a GA from random search?
 - **RQ2.** On the harder tasks, does the GA outperform random search at the same evaluation budget?
-- **RQ3.** Does crossover help, and does it matter whether whole neurons or single weights are exchanged?
+- **RQ3.** Does crossover help, and does it matter whether whole neurons or single weights are
+  exchanged?
 - **RQ4.** How do the evolved controllers compare with linear-quadratic regulation and energy-based
   swing-up designed from the model?
 - **RQ5.** Do the controllers tolerate pushes, changed physical parameters and sensor noise that they
@@ -92,8 +93,8 @@ swing-up.
 
 Gymnasium integrates with explicit Euler. That is adequate near upright but not for a swinging pole
 (Figure 2): from the same start and under the same random forces, explicit Euler departs from the true
-motion by several radians within 10 s, and without forcing it injects about $4\,mgl$ of energy in 30 s.
-`balance` keeps explicit Euler so that it *is* `CartPole-v1`; the other tasks use the classical
+motion by several radians within 10 s, and, without forcing, it injects about $4\,mgl$ of energy in 30
+s. `balance` keeps explicit Euler so that it *is* `CartPole-v1`; the other tasks use the classical
 fourth-order Runge–Kutta method (RK4).
 
 ![Integrator accuracy against MuJoCo](figures/physics_validation.png)
@@ -102,10 +103,10 @@ fourth-order Runge–Kutta method (RK4).
 force sequence. (b) Energy drift without force. RK4 stays within about $10^{-5}$ rad of MuJoCo and
 conserves energy to $2\cdot10^{-7}\,mgl$ over 30 s.*
 
-Two independent implementations validate the simulator. With explicit Euler it reproduces Gymnasium's
-`CartPole-v1` trajectories bit for bit, and complete episodes return identical rewards. With RK4 it
-agrees with a MuJoCo model of the same two bodies (a cart on a slider joint and a uniform rod on a
-hinge, integrated by MuJoCo with RK4 at 0.5 ms), which uses none of the equations above. Every network
+The simulator was checked against two independent implementations. With explicit Euler it reproduces
+Gymnasium's `CartPole-v1` trajectories bit for bit, and complete episodes return identical rewards. With
+RK4 it agrees with a MuJoCo model of the same two bodies (a cart on a slider joint and a uniform rod on
+a hinge, integrated by MuJoCo with RK4 at 0.5 ms), which uses none of the equations above. Every network
 trained in experiments E1, E2 and E5 (Section 3) was also re-scored with MuJoCo computing the dynamics
 (Section 4.7).
 
@@ -161,12 +162,13 @@ unperturbed scores are paired.
 
 ### 2.4 Controller
 
-A fully connected network with one tanh hidden layer of $h$ units and one linear output, with $h$ set
-per task (Section 2.8). The output is linear so that the controller can command both directions; in
-`balance` the action is $\operatorname{sign}(y)$, otherwise the force is $10\tanh(y)$ N. Weights are
-initialized from $\mathcal N(0, 1/n_\text{in})$ and biases at zero, which keeps the hidden units in
-their responsive range at the start. The genome is the flat vector of all weights and biases. Each gene
-is labelled with the neuron it feeds, so a neuron's incoming weights and its bias form a group.
+The controller is a fully connected network with one tanh hidden layer of $h$ units and one linear
+output, with $h$ set per task (Section 2.8). The output is linear so that the controller can command
+both directions; in `balance` the action is $\operatorname{sign}(y)$, otherwise the force is
+$10\tanh(y)$ N. Weights are initialized from $\mathcal N(0, 1/n_\text{in})$ and biases at zero, which
+keeps the hidden units in their responsive range at the start. The genome is the flat vector of all
+weights and biases. Each gene is labeled with the neuron it feeds, so a neuron's incoming weights and
+its bias form a group.
 
 ### 2.5 Genetic algorithm
 
@@ -205,15 +207,15 @@ sensor noise. They have no state estimator and no memory.
 
 - **Linear-quadratic regulator (LQR)** for the upright tasks. The model is linearized about upright,
   discretized with a zero-order hold at 0.02 s, and the discrete algebraic Riccati equation is solved by
-  a doubling algorithm (Anderson, 1978). The weights follow Bryson's rule
-  (Bryson & Ho, 1975): $Q = \operatorname{diag}(1/2.4^{2}, 1/2^{2}, 1/(12°)^{2}, 1/5^{2})$,
-  $R = 1/10^{2}$, i.e. the track limit, the typical speeds, the angle limit and the force limit. For a
-  set-point the regulated position is $x - x^{*}$. In `balance` the action is the sign of the LQR force.
+  a doubling algorithm (Anderson, 1978). The weights follow Bryson's rule (Bryson & Ho, 1975):
+  $Q = \operatorname{diag}(1/2.4^{2}, 1/2^{2}, 1/(12°)^{2}, 1/5^{2})$, $R = 1/10^{2}$, i.e. the track
+  limit, the typical speeds, the angle limit and the force limit. For a set-point the regulated position
+  is $x - x^{*}$. In `balance` the action is the sign of the LQR force.
 - **Energy-based swing-up** (Åström & Furuta, 2000) for the hanging starts. The cart acceleration is
-  $a = a_\text{max}\,\operatorname{sat}(k_E\,e\,\operatorname{sign}(\dot\theta\cos\theta)) - \omega_x^{2}x -
-  2\omega_x\dot x$, where $e$ is the pendulum energy relative to upright, normalized so that hanging at
-  rest is $-2$, and the last two terms keep the cart near the center. The acceleration is converted to a
-  force with the nominal model. Once $\lvert\theta\rvert$ falls below a capture angle the LQR takes over.
+  $a = a_\text{max}\,\operatorname{sat}(k_E\,e\,\operatorname{sign}(\dot\theta\cos\theta)) - \omega_x^{2}x - 2\omega_x\dot x$,
+  where $e$ is the pendulum energy relative to upright, normalized so that hanging at rest is $-2$, and
+  the last two terms keep the cart near the center. The acceleration is converted to a force with the
+  nominal model. Once $\lvert\theta\rvert$ falls below a capture angle the LQR takes over.
 
 The **a priori** design fixes every constant from the model and the limits: $a_\text{max} = 10/1.1$ m/s²
 (the full actuator), $k_E = 10$, $\omega_x = 1$ rad/s and a capture angle of 12°. One of these,
@@ -234,9 +236,9 @@ Episodes come from integer seeds in three disjoint ranges:
 | validation | $10^{9}, \dots, 10^{9}+99$ | choice of the returned network, choice of the settings of every method |
 | test | $3\cdot10^{9}, \dots, 3\cdot10^{9}+99$ | reported scores only |
 
-Every run spends its whole budget. At 50 checkpoints spread evenly over the run, the last one in the
-final generation, the five genomes with the best training fitness are scored on the validation episodes.
-The returned network is the validated genome with the best validation score. Because it is chosen on the
+Every run spends its whole budget. At 50 checkpoints spread evenly over the run (the last in the final
+generation), the five genomes with the best training fitness are scored on the validation episodes. The
+returned network is the validated genome with the best validation score. Because it is chosen on the
 validation episodes, its validation score is biased upwards; the reported score is its mean return on
 the test episodes, which never influenced any decision. A run's time to solve is the number of episodes
 simulated (training and validation) until the first checkpoint at which a validated network reached the
@@ -264,8 +266,8 @@ best 4 confirmed on 7 more. `swingup`: 12 candidates, 3 screening seeds, the bes
 `setpoint` and `swingup` were compared with the initial settings on 5 seeds. Each GA variant was tuned
 separately on the same candidates and seeds, so that no variant runs with settings chosen for another.
 
-**Random search.** Only $P$ and $E$ affect it. All 12 combinations were screened on 3 seeds, and the best
-two and the combination selected for the GA were confirmed on 4 more.
+**Random search.** Only $P$ and $E$ affect it. All 12 combinations were screened on 3 seeds, and the
+best two and the combination selected for the GA were confirmed on 4 more.
 
 `balance` was not tuned: every method solves it in every run (Section 4) with settings fixed in advance
 ($h = 8$, $P = 50$, $E = 5$, $k = 3$, $\sigma = 0.2$, $p_m = 0.1$).
@@ -300,20 +302,20 @@ marks the configuration each method selected.*
 
 ### 2.9 Statistical analysis
 
-For each method: the number of solved runs with a 95 % Wilson interval (Wilson, 1927); the median test
-score and the interquartile mean (IQM; Agarwal et al., 2021), each with a 95 % percentile-bootstrap
-interval over runs (10 000 resamples; Efron, 1979); and the median time to solve (Section 2.7) of the
-runs that reached the solved score on validation.
+For each method we report the number of solved runs with a 95 % Wilson interval (Wilson, 1927); the
+median test score and the interquartile mean (IQM; Agarwal et al., 2021), each with a 95 %
+percentile-bootstrap interval over runs (10 000 resamples; Efron, 1979); and the median time to solve
+(Section 2.7) of the runs that reached the solved score on validation.
 
 Methods are compared run by run on shared seeds:
 
 - **Scores.** Two-sided sign-flip test of the mean paired difference (Fisher, 1935), which assumes
-  neither normality nor equal variances. All $2^{N}$ sign patterns are enumerated for N ≤ 20; for N = 30,
-  $10^{5}$ random patterns are drawn. The mean difference is reported with a paired bootstrap interval,
-  with the Vargha–Delaney $A_{12}$, the probability that a run of the first method scores higher than a
-  run of the second (Vargha & Delaney, 2000; Arcuri & Briand, 2011), and with the difference that the
-  test would detect with 80 % power given the observed spread of the paired differences (by simulation:
-  0.53 standard deviations for N = 30, 0.66 for N = 20).
+  neither normality nor equal variances. All $2^{N}$ sign patterns are enumerated for N ≤ 20; for N =
+  30, $10^{5}$ random patterns are drawn. The mean difference is reported with a paired bootstrap
+  interval, with the Vargha–Delaney $A_{12}$, the probability that a run of the first method scores
+  higher than a run of the second (Vargha & Delaney, 2000; Arcuri & Briand, 2011), and with the
+  difference that the test would detect with 80 % power given the observed spread of the paired
+  differences (by simulation: 0.53 standard deviations for N = 30, 0.66 for N = 20).
 - **Solved runs.** Exact two-sided McNemar test on the runs solved by only one of the two methods
   (McNemar, 1947).
 - **Multiplicity.** p-values are adjusted with Holm's method (Holm, 1979), separately for each test,
@@ -398,7 +400,7 @@ passes within the first few percent (Figure 5).
 *Figure 5. Best training fitness of each generation, median and interquartile range over the 30 runs of
 each method.*
 
-The difference is qualitative. On 10 test episodes per network (`scripts/analyze_behaviour.py`),
+The difference is qualitative. On 10 test episodes per network (`scripts/analyze_behavior.py`),
 random-search networks on `swingup` pass through upright in 97 % of the episodes, but late (median 6.0
 s) and while the pole is spinning: they end a median of 3.2 turns from where they started and spend 16 %
 of the second half of the episode within 12° of upright. GA networks of all three variants bring the
@@ -432,25 +434,26 @@ against the training and validation episodes simulated. Random search reached it
 
 On `swingup-setpoint` every run of every variant solved the task, and the variants are within 0.6 % of
 each other. Neuron crossover scored 3.9 points [1.0, 6.7] more than mutation alone ($A_{12}$ = 0.79,
-adjusted p = 0.038); its differences from gene crossover (+1.9 [−1.8, +5.9]) and of gene crossover from
-mutation alone (+2.0 [−1.7, +5.4]) are not significant (adjusted p = 0.62). Mutation alone ran here with
-the `swingup` settings that its own tuning selected (Section 2.8), so this comparison is between variants
-at their own settings. Across the three tasks, neuron crossover scored higher than gene crossover on
-average every time (+1.1, +23.6 and +1.9 points), without reaching significance in the main benchmark.
+adjusted p = 0.038); the differences between neuron and gene crossover (+1.9 [−1.8, +5.9]) and between
+gene crossover and mutation alone (+2.0 [−1.7, +5.4]) are not significant (adjusted p = 0.62). Mutation
+alone ran here with the `swingup` settings that its own tuning selected (Section 2.8), so this
+comparison is between variants at their own settings. On each of the three tasks, neuron crossover had a
+higher mean score than gene crossover (+1.1, +23.6 and +1.9 points), but no difference was significant
+in the main benchmark.
 
 **Preregistered test (E2).** The exploratory benchmark had suggested that neuron crossover beats gene
-crossover on `swingup`. The hypotheses were committed before 20 fresh runs per variant were made, with
-the initial, untuned settings and the earlier stopping protocol (Section 3). Both were confirmed:
+crossover on `swingup`. The hypotheses were committed before 20 fresh runs per variant were carried out,
+with the initial, untuned settings and the earlier stopping protocol (Section 3). Both were confirmed:
 `ga:neuron` scored 27.1 points [7.5, 45.3] more than `ga:gene` ($A_{12}$ = 0.77, H1 adjusted p = 0.028)
 and solved 8 runs that `ga:gene` did not, against 1 the other way (H2 adjusted p = 0.039). The estimate
 that was not tested, `ga:neuron` minus `ga:none`, came out at −18.1 [−37.4, +2.6]: mutation alone solved
 15 of the 20 runs, against 9 for `ga:neuron` and 2 for `ga:gene`. In the exploratory runs that suggested
 the hypotheses, the difference had been 43.7 points [23.1, 59.6] (Holm-adjusted p = 0.018), with 7 runs
-solved by `ga:neuron` only and none by `ga:gene` only. On `swingup` the confirmatory and the main
-experiment, with different seeds, settings and protocols, point the same way, with neuron crossover
-ahead of gene crossover, but only the preregistered test is significant (main benchmark: +23.6 [−0.7,
-+49.7], adjusted p = 0.063). Both put mutation alone ahead of either, but only the main benchmark tested
-it. The preregistration names the records by their earlier paths: `results/swingup.json` is now
+solved by `ga:neuron` only and none by `ga:gene` only. On `swingup` the confirmatory test and the main
+benchmark, with different seeds, settings and protocols, point the same way, with neuron crossover ahead
+of gene crossover; only the preregistered test is significant (main benchmark: +23.6 [−0.7, +49.7],
+adjusted p = 0.063). Both also put mutation alone ahead of either, which only the main benchmark tested.
+The preregistration names the records by their earlier paths: `results/swingup.json` is now
 `results/exploratory/swingup.json` and `results/confirmatory_swingup.json` is
 `results/confirmatory/swingup.json`.
 
@@ -467,7 +470,7 @@ Tuning on validation raised the classical controllers by 20 to 120 points, and t
 every task. The GA networks still score higher in nearly every run: by a median of 34 points on
 `setpoint`, 27 on `swingup` and 47 on `swingup-setpoint`. The two kinds of controller swing up equally
 fast (median 1.58 s for the classical design, 1.52 to 1.56 s for the GA variants); the networks gain
-while holding and tracking. Two properties of the tasks favour them: the reward is not the quadratic
+while holding and tracking. Two properties of the tasks favor them: the reward is not the quadratic
 cost the LQR minimizes, and the force saturates at 10 N, which the linear design ignores. A network
 trained on the reward itself is shaped by both, which may explain the gap; this was not tested
 separately.
@@ -478,8 +481,8 @@ separately.
 
 *Figure 7. Test scores without and with perturbations that the networks of E1 never met in training:
 `ga:neuron` and random search from E1, `ga:neuron` trained under perturbations (E5) and the classical
-controllers (E3). Circles: median over the 30 runs, with the interquartile range; diamonds: the classical
-controllers. The table below also gives `ga:gene` and `ga:none`.*
+controllers (E3). Circles: median over the 30 runs, with the interquartile range; diamonds: the
+classical controllers. The table below also gives `ga:gene` and `ga:none`.*
 
 | task | controller | nominal | pushes | physics | noise | all three |
 |---|---|---|---|---|---|---|
@@ -542,11 +545,11 @@ Tuning on validation episodes raised every GA variant's mean validation score: b
 `setpoint`, 20 to 96 on `swingup` and 4 to 75 on `swingup-setpoint` (Section 2.8 and Figure 3). Random
 search gained 24 points on `setpoint`, 4 on `swingup` and nothing on `swingup-setpoint`, where its
 initial settings stayed best. The selected GA configurations share a pattern: strong selection
-($k = 8$), large mutation steps ($\sigma \approx 0.6$) applied to about 8 % of the weights, and on the
-set-point tasks as many generations as the budget allows, with a population of 50 evaluated on two
-episodes, which buys 2400 and 8000 generations. `swingup` favoured 200 genomes, four episodes and 32
-hidden units, and mutation alone preferred these settings on `swingup-setpoint` too, by less than half a
-point of validation score.
+($k = 8$), large mutation steps ($\sigma \approx 0.6$) applied to about 8 % of the weights, and, on the
+set-point tasks, as many generations as the budget allows: a population of 50 evaluated on two episodes
+buys 2400 and 8000 generations. `swingup` favored 200 genomes, four episodes and 32 hidden units, and
+mutation alone preferred these settings on `swingup-setpoint` too, by less than half a point of
+validation score.
 
 Tuning did not change the answer to RQ2. In the exploratory benchmark, with the initial settings, random
 search was also far behind (median test score 714 against 848 to 853 on `setpoint`, 112 against 310 to
@@ -570,7 +573,7 @@ the same in Gymnasium's own `CartPole-v1` as in this simulator.
 
 ## 5. Discussion
 
-**Benchmarks that cannot fail.** In most runs, one of the first 100 networks drawn at random already
+**Random search as a baseline.** In most runs, one of the first 100 networks drawn at random already
 solves `CartPole-v1`, so solving it is no evidence that a search method works. The three harder tasks
 separate the methods by 180 to 612 points of test score, with no overlap between any GA variant and
 random search. The random search used here samples from the initialization distribution; it is the right
@@ -578,28 +581,28 @@ null hypothesis for the question "do selection and variation do anything?", but 
 random-direction search of Mania et al. (2018), which estimates a gradient. The conclusion is that the
 GA beats chance, not that it beats every simple method.
 
-**Crossover.** Of the two crossovers, exchanging whole neurons was the better one: significantly in a
-preregistered test with untuned settings, and on average, though not significantly, on each of the three
-harder tasks of the main benchmark. That is the direction the competing-conventions argument predicts
-(Section 2.5). But in the main benchmark the GA without crossover was the only variant to solve every
-run of every task, and where all variants solved every run they differed by less than 1 %. Such et al.
-(2017) found a GA with mutation only competitive with deep reinforcement learning on Atari games, for
-networks with millions of weights. Why crossover did not help here was not tested. One possibility is
-that under strong selection ($k = 8$) two parents are often good in different ways, so that their
-offspring inherit half of each and the function of neither, while a mutated copy stays close to one good
-parent.
+**Crossover.** Exchanging whole neurons was the better of the two crossovers, the direction the
+competing-conventions argument predicts (Section 2.5). The difference was significant in a preregistered
+test with untuned settings; in the main benchmark neuron crossover was ahead on average on each of the
+three harder tasks, but not significantly. But in the main benchmark the GA without crossover was the
+only variant to solve every run of every task, and where all variants solved every run they differed by
+less than 1 %. Such et al. (2017) found a GA with mutation only competitive with deep reinforcement
+learning on Atari games, for networks with millions of weights. Why crossover did not help here was not
+tested. One possibility is that under strong selection ($k = 8$) two parents are often good in different
+ways, so that their offspring inherit half of each and the function of neither, while a mutated copy
+stays close to one good parent.
 
-**Settings over variants.** With the initial settings, the variants differed by up to 79 points of
-validation score on `swingup` (341.6 for `ga:gene`, 346.6 for `ga:neuron`, 420.8 for `ga:none`) and 66
-on `swingup-setpoint`; after each was tuned separately, by at most 5.0. Mutation alone was the least
+**Tuning.** With the initial settings, the variants differed by up to 79 points of validation score on
+`swingup` (341.6 for `ga:gene`, 346.6 for `ga:neuron`, 420.8 for `ga:none`) and 66 on
+`swingup-setpoint`; after each was tuned separately, by at most 5.0. Mutation alone was the least
 sensitive to the settings: untuned, it scored highest of the three variants on every tuned task.
 Choosing from the same candidates, the variants selected the same configuration on every task but one,
 and there mutation alone preferred the `swingup` settings by less than half a point of validation score,
-well within the noise. The task, more than the variant, decides what works: a small population
-($P = 50$, two episodes per generation) on the set-point tasks, which buys 2400 to 8000 generations, and
-a larger one on `swingup`.
+well within the noise. The best settings depended more on the task than on the variant: a small
+population ($P = 50$, two episodes per generation) on the set-point tasks, which buys 2400 to 8000
+generations, and a larger one on `swingup`.
 
-**The score is not the controller.** On nominal episodes the networks beat the classical controllers in
+**Nominal scores and robustness.** On nominal episodes the networks beat the classical controllers in
 nearly every run, because they optimize the task's reward with its force limit, while the LQR minimizes
 a quadratic cost of a linear model. The same optimization, with nothing to penalize it, produced
 `setpoint` networks with so much gain that sensor noise of 5 % of each input's typical magnitude (0.6°
@@ -613,28 +616,27 @@ networks first.
 ## 6. Threats to validity
 
 - **Equal tuning effort, not equal optimality.** Each GA variant chose its settings from the same
-  candidates, and random search from all its own, so no method runs with settings chosen for another.
-  A candidate list drawn once can still suit one variant better than another. The preregistered test
-  (E2) ran every GA variant with the same initial, untuned settings and is independent evidence on
-  crossover.
+  candidates, and random search from all its own, so no method runs with settings chosen for another. A
+  candidate list drawn once can still suit one variant better than another. The preregistered test (E2)
+  ran every GA variant with the same initial, untuned settings and is independent evidence on crossover.
 - **Reuse of the validation episodes.** They chose the settings of every method and the returned network
   of every run, so validation scores are optimistic. Every conclusion rests on the test episodes, which
   no decision used.
-- **A modest tuning effort.** 13 to 17 GA configurations per task, and only 3 for `swingup-setpoint`.
-  Better settings surely exist for every method, the classical controllers included. The comparison is
-  between methods given a similar search effort on the same episodes, not between their best versions.
-- **The classical baselines** are standard designs without a state estimator or a prediction horizon;
+- **A modest tuning effort.** The GA search covered 13 to 17 configurations per task, and only 3 for
+  `swingup-setpoint`. Better settings surely exist for every method, the classical controllers included.
+  The comparison is between methods given a similar search effort on the same episodes, not between
+  their best versions.
+- **Classical baselines.** They are standard designs without a state estimator or a prediction horizon;
   model predictive control would likely score higher. The networks have no memory either.
 - **Task definitions.** The rewards and solved thresholds of the three new tasks are this study's own.
   They were fixed before the experiments and are the same for every method, but other definitions would
   give other scores.
 - **Simulation only.** The model has no friction, an ideal actuator and complete observations. The
-  agreement with MuJoCo validates the integration of the equations, not the equations against a
-  physical cart-pole.
+  agreement with MuJoCo validates the integration of the equations, not the equations against a physical
+  cart-pole.
 - **One kind of machine.** Every run used the platform and versions of Section 7, on which runs repeat
   exactly from machine to machine. On other processors or library versions, rounding differences can
-  change individual runs through the chaotic dynamics, though they should not change the
-  distributions.
+  change individual runs through the chaotic dynamics, though they should not change the distributions.
 
 ## 7. Reproducibility
 
@@ -644,7 +646,7 @@ trained is saved next to it; the tuning records hold each run's settings and val
 records of E1, E5 and the tuning study also hold the commit, the platform and the versions of Python,
 NumPy, Gymnasium and MuJoCo; the exploratory and confirmatory records hold only the runs; commit
 `82beb05` reproduces them (Section 3). `scripts/run_experiments.sh` reruns the classical tuning, the
-tuning study, experiments E1, E3, E4 and E5 and the behaviour analysis of Section 4;
+tuning study, experiments E1, E3, E4 and E5 and the behavior analysis of Section 4;
 `scripts/make_figures.py` and `scripts/make_diagram.py` redraw the figures from the records. The tuning
 study starts from settings fixed in `scripts/tune.py`, not from the current recipes, so it does not
 depend on its own outcome.
@@ -654,10 +656,10 @@ each record were repeated at the commit they were made with and gave identical s
 and confirmatory runs at `82beb05` (which also predates the protocol change of Section 3), and the
 `setpoint` and `swingup` tuning runs at their recorded commits. Records made on different commits are
 combined only where the training code of the variants they hold did not change between those commits.
-Runs of `ga:none` on `swingup-setpoint` that had been started with the settings of the crossover
-variants before its own tuning finished were discarded when that tuning selected other settings, and
-were made again. Runs 110–129 of `ga:neuron` on `swingup-setpoint` were made on three different
-machines, and runs 118–120 and 127–129 of random search on two; scores and networks were identical.
+Some runs of `ga:none` on `swingup-setpoint` had been started with the settings of the crossover
+variants before its own tuning finished; when that tuning selected other settings, they were discarded
+and rerun. Runs 110–129 of `ga:neuron` on `swingup-setpoint` were run on three different machines, and
+runs 118–120 and 127–129 of random search on two; scores and networks were identical.
 
 The study ran on 41 cloud machines of one kind (4-core x86-64 Linux, Python 3.13, NumPy 2.5, Gymnasium
 1.4) in about 125 CPU hours. One run takes from a few seconds (`balance`) to about 20 minutes
@@ -676,13 +678,13 @@ crossovers, exchanging whole neurons was the better one in a preregistered test.
 overstate the evolved networks as controllers: trained without perturbations they fail under sensor
 noise on the set-point tasks, and training under perturbations made them robust, at some cost in nominal
 score. Tuning the settings of every method on validation episodes mattered more than the choice of GA
-variant, and every conclusion rests on test episodes that no decision used.
+variant.
 
 ## References
 
-- Agarwal, R., Schwarzer, M., Castro, P. S., Courville, A., & Bellemare, M. G. (2021). Deep reinforcement
-  learning at the edge of the statistical precipice. *Advances in Neural Information Processing Systems*,
-  34, 29304–29320.
+- Agarwal, R., Schwarzer, M., Castro, P. S., Courville, A., & Bellemare, M. G. (2021). Deep
+  reinforcement learning at the edge of the statistical precipice. *Advances in Neural Information
+  Processing Systems*, 34, 29304–29320.
 - Anderson, B. D. O. (1978). Second-order convergent algorithms for the steady-state Riccati equation.
   *International Journal of Control*, 28(2), 295–306.
 - Arcuri, A., & Briand, L. (2011). A practical guide for using statistical tests to assess randomized
@@ -720,11 +722,11 @@ variant, and every conclusion rests on test episodes that no decision used.
   reinforcement learning*. arXiv:1712.06567.
 - Tassa, Y., Doron, Y., Muldal, A., Erez, T., Li, Y., de Las Casas, D., et al. (2018). *DeepMind Control
   Suite*. arXiv:1801.00690.
-- Tobin, J., Fong, R., Ray, A., Schneider, J., Zaremba, W., & Abbeel, P. (2017). Domain randomization for
-  transferring deep neural networks from simulation to the real world. *IEEE/RSJ International Conference
-  on Intelligent Robots and Systems*, 23–30.
-- Todorov, E., Erez, T., & Tassa, Y. (2012). MuJoCo: a physics engine for model-based control.
-  *IEEE/RSJ International Conference on Intelligent Robots and Systems*, 5026–5033.
+- Tobin, J., Fong, R., Ray, A., Schneider, J., Zaremba, W., & Abbeel, P. (2017). Domain randomization
+  for transferring deep neural networks from simulation to the real world. *IEEE/RSJ International
+  Conference on Intelligent Robots and Systems*, 23–30.
+- Todorov, E., Erez, T., & Tassa, Y. (2012). MuJoCo: a physics engine for model-based control. *IEEE/RSJ
+  International Conference on Intelligent Robots and Systems*, 5026–5033.
 - Towers, M., Kwiatkowski, A., Terry, J., Balis, J. U., De Cola, G., Deleu, T., et al. (2024).
   *Gymnasium: a standard interface for reinforcement learning environments*. arXiv:2407.17032.
 - Vargha, A., & Delaney, H. D. (2000). A critique and improvement of the CL common language effect size
@@ -736,8 +738,7 @@ variant, and every conclusion rests on test episodes that no decision used.
 
 ## Appendix A. Verification
 
-The test suite (`pytest`, 156 tests) checks the claims of Section 2 rather than only exercising
-the code:
+The test suite (`pytest`, 156 tests) checks the claims of Section 2:
 
 | claim | checked by |
 |---|---|

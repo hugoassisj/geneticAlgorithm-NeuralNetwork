@@ -37,7 +37,7 @@ Persistence and tooling
   NumPy ≥ 1.24, and the target directory `best/` did not exist.
 - No dependency list, tests, command-line interface or reproducible seeding; plotting code was commented
   out.
-- The README's observation table labelled the pole's angular velocity "velocity at tip" (wording from
+- The README's observation table labeled the pole's angular velocity "velocity at tip" (wording from
   the old Gym documentation) and listed the observation bounds (±4.8 m, ±24°) without the limits that
   end an episode (±2.4 m, ±12°).
 

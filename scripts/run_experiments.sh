@@ -30,6 +30,6 @@ for task in balance setpoint swingup swingup-setpoint; do
 done
 
 python scripts/evaluate_robustness.py
-python scripts/analyze_behaviour.py
+python scripts/analyze_behavior.py
 python scripts/make_diagram.py
 python scripts/make_figures.py
