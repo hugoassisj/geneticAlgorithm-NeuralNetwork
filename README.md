@@ -137,7 +137,7 @@ python -m ga_nn train --task swingup --stop-when-solved --plot fitness.png
 ## Reproducing the study
 
 `scripts/run_experiments.sh` reruns the tuning study, the main experiments and the robustness study, up
-to the figures, in about 120 CPU hours. The exploratory and preregistered runs used earlier settings and
+to the figures, in about 130 CPU hours. The exploratory and preregistered runs used earlier settings and
 are reproduced at commit `82beb05`. Each benchmark can be split across machines by method or by seed
 range (`--variants`, `--first-seed`, `--runs`), and `python -m ga_nn merge` combines the parts. An
 interrupted benchmark or tuning run picks up where it stopped. `python -m ga_nn summarize

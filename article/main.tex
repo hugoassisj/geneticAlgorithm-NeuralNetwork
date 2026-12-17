@@ -31,12 +31,13 @@ drawn at random already solve Gymnasium's \task{CartPole-v1}. We evolve small ne
 genetic algorithm (GA) on this task and on three harder ones: tracking a moving set-point, swinging the pole up
 from hanging, and swinging up followed by tracking. Three GA variants, with neuron-level, weight-level or no
 crossover, are compared with random search at the same evaluation budget and with linear-quadratic and
-energy-based controllers, each tuned on validation episodes and scored over 30 runs on held-out test episodes.
-Random search solves \task{CartPole-v1} as reliably as the GA but none of its 90 runs on the harder tasks, where
-each GA variant solves 22 to 30 of 30. Mutation alone is the most reliable variant. Crossover passes on useful
-genes, since crossing with random genomes instead does far worse, but it does not pay for its disruption;
-neuron-level crossover beats weight-level crossover only in a preregistered test. The evolved networks outscore
-the tuned classical controllers in 259 of 270 runs, yet fail under small sensor noise. Trained under pushes,
+energy-based controllers. All are tuned on validation episodes and scored on held-out test episodes, with 30 runs per search method.
+Random search solves \task{CartPole-v1} in every run, as the GA does, but fails all 90 of its runs on the harder
+tasks, where each GA variant succeeds in 22 to 30 of 30. Mutation alone is the most reliable variant. Crossover
+passes on useful genes, since crossing with random genomes instead does far worse, but it adds failed runs;
+neuron-level crossover beats weight-level crossover significantly only in a preregistered test with untuned
+settings. On the harder tasks, the evolved networks outscore the tuned classical controllers in 259 of 270 runs,
+yet fail under small sensor noise. Trained under pushes,
 randomized physics and noise, they lose at most 13\% of their score and match or beat the classical controllers
 with all three present.
 \end{abstract}
@@ -53,9 +54,9 @@ the first task on which a new method is tried, neuroevolution included: the trai
 evolutionary search instead of gradient descent~\cite{montana1989training,whitley1993genetic,yao1999evolving}.
 Balancing a single pole, however, has long been known to be easy. Random weight guessing solves it in fewer
 evaluations than most learning methods~\cite{geva1993cartpole,gomez2008accelerated}, and more than 3\% of random
-networks solve its predecessor, \task{CartPole-v0}~\cite{oller2020analyzing}. Results in this area also vary
-widely across runs, so a conclusion needs many runs with fixed seeds, paired comparisons, interval estimates and
-episodes that the method never saw~\cite{henderson2018deep,agarwal2021deep,patterson2024empirical}.
+linear policies reach the solved score of its predecessor, \task{CartPole-v0}~\cite{oller2020analyzing}. Results in reinforcement learning
+also vary widely across runs, so a conclusion needs many runs, interval estimates and paired
+comparisons~\cite{henderson2018deep,agarwal2021deep,patterson2024empirical}.
 
 This paper evolves fixed-topology networks with a genetic algorithm (GA) on \task{CartPole-v1} and on three
 harder tasks: holding the cart at a moving set-point, swinging the pole up from hanging, and swinging up followed
@@ -67,10 +68,10 @@ are:
 \item a measurement of how often random networks solve each task, and three tasks on which random search fails
 while a GA succeeds, in a simulator that reproduces \task{CartPole-v1} exactly (Sections~\ref{sec:tasks} and
 \ref{sec:random});
-\item a comparison of three GA variants, a crossover control, random search and two classical designs, tuned on
-the same validation episodes, scored over 30 runs on held-out test episodes, with a preregistered test of
+\item a comparison of three GA variants, a crossover control, random search and classical controllers, tuned
+on the same validation episodes and scored on held-out test episodes, with a preregistered test of
 crossover (Sections~\ref{sec:methods} and \ref{sec:crossover});
-\item evidence that networks which beat the classical controllers on nominal episodes fail under small sensor
+\item evidence that networks that beat the classical controllers on nominal episodes fail under small sensor
 noise, and that training under perturbations removes the failure (Section~\ref{sec:robust}).
 \end{itemize}
 The code, the trained networks, the preregistration and the record of every run are public at the address under
@@ -79,26 +80,27 @@ the title, with scripts that regenerate every number and figure of this paper.
 \section{Related Work}
 
 \textit{Neuroevolution and pole balancing.} Montana and Davis~\cite{montana1989training} trained the weights of
-fixed networks with a GA, and pole balancing soon became a standard test of such
-methods~\cite{whitley1993genetic}. Later methods evolved network topologies~\cite{stanley2002evolving} or
-coevolved single weights~\cite{gomez2008accelerated}, and were compared by the evaluations they needed, often with
-numbers taken from different papers with different success criteria. On networks with millions of weights, a GA
-with mutation alone competes with gradient-based reinforcement learning~\cite{such2017deep}.
+fixed networks with a GA, and Whitley et al.\ soon matched temporal-difference learning on pole balancing with
+one~\cite{whitley1993genetic}; the task became a standard test of such methods. Later methods evolved network topologies~\cite{stanley2002evolving} or
+coevolved single weights~\cite{gomez2008accelerated}, and were compared by the number of evaluations they needed, often
+with numbers taken from different papers with different success criteria.
 
 \textit{Crossover between networks.} Hidden neurons can be reordered without changing what a network computes,
 so two parents may encode similar solutions in different orders, and a child that mixes their weights may inherit
-the function of neither: the competing conventions problem~\cite{schaffer1992combinations}. Remedies exchange
-whole neurons~\cite{montana1989training}, align genes by historical markings~\cite{stanley2002evolving}, or drop
+the function of neither: the competing conventions problem~\cite{schaffer1992combinations}. Remedies keep each
+neuron's incoming weights together or match neurons by their responses before crossing~\cite{montana1989training},
+align genes by historical markings~\cite{stanley2002evolving}, or drop
 crossover~\cite{yao1999evolving}. The evidence is mixed: Montana and Davis found little difference between their
-crossovers, Hancock found plain crossover to work well despite the problem~\cite{hancock1992genetic}, and
+crossovers, Hancock, evolving network structure, found plain crossover to work well despite the
+problem~\cite{hancock1992genetic}, and
 removing crossover slowed NEAT~\cite{stanley2002evolving}. Jones~\cite{jones1995crossover} proposed crossing with
 random genomes to tell recombination from large mutation.
 
 \textit{Harder tasks and robustness.} Swinging the pole up is a standard harder task~\cite{tassa2018deepmind};
-energy-based control~\cite{astrom2000swinging} pumps the pendulum up and hands over to a linear regulator near
-upright. Controllers trained on a nominal simulator can fail under noise and changed
-parameters~\cite{dulacarnold2021challenges}, and randomizing the simulator during training makes them more
-robust~\cite{tobin2017domain}.
+energy-based control~\cite{astrom2000swinging} pumps the pendulum up until a stabilizing controller can catch it
+near upright. Controllers trained on a nominal simulator can fail completely when its physical parameters
+change~\cite{dulacarnold2021challenges}, and randomizing the simulator's dynamics during training makes them
+more robust~\cite{peng2018sim}.
 
 \section{Tasks and Simulator}\label{sec:tasks}
 
@@ -106,7 +108,7 @@ robust~\cite{tobin2017domain}.
 
 A cart of mass $M$ moves on a horizontal track and carries a uniform pole of mass $m$ and half-length $l$,
 hinged at its base. With cart position $x$, pole angle $\theta$ from upright and horizontal force $F$, the
-corrected equations of Florian~\cite{florian2007correct} are
+frictionless equations of Florian~\cite{florian2007correct}, which Gymnasium implements, are
 \begin{align}
 \ddot\theta &= \frac{g\sin\theta - \cos\theta\,\bigl(F + ml\dot\theta^{2}\sin\theta\bigr)/(M+m)}
                     {l\bigl(\tfrac43 - m\cos^{2}\theta/(M+m)\bigr)},\\
@@ -118,32 +120,33 @@ is held.
 
 \subsection{Simulator}
 
-A run simulates hundreds of millions of steps, so the simulator advances a whole population and all its
+A run on the harder tasks simulates hundreds of millions of steps, so the simulator advances a whole population and all its
 episodes in one vectorized call. Gymnasium integrates with explicit Euler, which for a swinging pole drifts by
-several radians within 10\,s and, without forcing, injects about $4\,mgl$ of energy in 30\,s. The balancing task
-keeps explicit Euler so that it \emph{is} \task{CartPole-v1}: from the same states it reproduces the trajectories
-of Gymnasium~1.4 bit for bit. The other tasks use fourth-order Runge--Kutta, which stays within about
-$10^{-5}$\,rad of a MuJoCo~\cite{todorov2012mujoco} model of the same bodies after 10\,s of random forcing. The
-MuJoCo model uses none of the equations above. Re-scored with MuJoCo computing the dynamics, the 540 networks of
-experiments E1 and E2 (Section~\ref{sec:methods}) changed their test scores by at most 4 points, and no solved
-verdict changed; under perturbations (E5), 6 of 120 verdicts changed, all within 11 points of the threshold.
+several radians within 10\,s and, without forcing, injects about $4\,mgl$ of energy in 30\,s. The balancing task,
+\task{balance}, keeps explicit Euler so that it matches \task{CartPole-v1}: from the same states it reproduces
+the trajectories of Gymnasium~1.4 bit for bit. The other tasks use fourth-order Runge--Kutta, which, from a start near hanging, stays within about
+$10^{-5}$\,rad of an independent MuJoCo~\cite{todorov2012mujoco} model of the same bodies, built without the
+equations above, after 10\,s of random forcing. Re-scored with MuJoCo computing the dynamics, the test scores of
+the 540 networks of E1 and E2 (Section~\ref{sec:methods}) changed by at most 4 points and no solved verdict
+changed; for the 120 networks of E5, scored under perturbations, 6 verdicts changed, all within 11 points of the
+threshold.
 
 \subsection{Tasks}
 
 Table~\ref{tab:tasks} lists the tasks. In \task{setpoint} and \task{swingup-setpoint} a target $x^{*}$ is drawn
-uniformly from $[-1.5, 1.5]$\,m and redrawn every 5\,s, and the network also observes $x - x^{*}$. A pole that
-may turn freely is observed through $(\cos\theta, \sin\theta)$. Every state variable starts uniformly in
-$[-0.05, 0.05]$, as in Gymnasium, with $\pi$ added to the angle for a hanging start. Outside \task{balance} the
-inputs are divided by fixed typical magnitudes and the force is $10\tanh(y)$\,N for network output $y$; in
-\task{balance} it is $\pm10$\,N by the sign of $y$.
+uniformly from $[-1.5, 1.5]$\,m and redrawn every 5\,s, and the network also observes $x - x^{*}$. On the swing-up
+tasks, where the pole turns freely, the network observes $(\cos\theta, \sin\theta)$ instead of $\theta$. Every state variable starts uniformly in
+$[-0.05, 0.05]$, as in Gymnasium, with $\pi$ added to the angle for a hanging start. In \task{balance} the force
+is $\pm10$\,N by the sign of the network output $y$; in the other tasks the inputs are divided by fixed typical
+magnitudes and the force is $10\tanh(y)$\,N.
 
-Every per-step reward lies in $[0,1]$. \task{balance} pays 1 per step. With $\rho(e,w) = 1/(1 + (e/w)^2)$,
+Every per-step reward lies in $[0,1]$; \task{balance} pays 1 per step. With $\rho(e,w) = 1/(1 + (e/w)^2)$,
 \task{setpoint} pays $\tfrac12 + \tfrac12\rho(x - x^{*}, 0.25\,\mathrm{m})$. The swing-up tasks multiply
 uprightness $(1+\cos\theta)/2$, a distance term $\tfrac12 + \tfrac12\rho(x - x^{*}, 0.25\,\mathrm{m})$ and a
-spin term $\tfrac12 + \tfrac12\rho(\dot\theta, 2\,\mathrm{rad/s})$, after the DeepMind Control
-Suite~\cite{tassa2018deepmind}, with $x^{*} = 0$ in \task{swingup}. A task is solved when the mean return over 100
+spin term $\tfrac12 + \tfrac12\rho(\dot\theta, 2\,\mathrm{rad/s})$, following the DeepMind
+Control Suite~\cite{tassa2018deepmind}, with $x^{*} = 0$ in \task{swingup}. A task is solved when the mean return over 100
 test episodes reaches its threshold. The threshold of \task{balance} is Gymnasium's; those of the new tasks allow
-for the time spent swinging up or travelling after a target jump, and were fixed before the experiments reported
+for the time spent swinging up or traveling after a target jump, and were fixed before the experiments reported
 here.
 
 \begin{table}[!t]
@@ -154,7 +157,7 @@ here.
 \setlength{\tabcolsep}{3.6pt}
 \begin{tabular}{@{}lllrrr@{}}
 \toprule
-task & start & inputs & steps & solved & budget \\
+Task & Start & Inputs & Steps & Solved & Budget \\
 \midrule
 \task{balance} & upright & $x, \dot x, \theta, \dot\theta$ & 500 & 475 & 25\,000 \\
 \task{setpoint} & upright & as above, $x - x^{*}$ & 1000 & 850 & 240\,000 \\
@@ -163,11 +166,12 @@ task & start & inputs & steps & solved & budget \\
 \bottomrule
 \end{tabular}
 \par\smallskip
-\parbox{\columnwidth}{\scriptsize Episodes end early when the cart leaves the track and, on
-the upright tasks, when $|\theta| > 12^\circ$. Budget: training episodes per run.}
+\parbox{\columnwidth}{\scriptsize Steps: episode length. Solved: threshold on the mean test return.
+Budget: training episodes per run. Episodes end early if the cart leaves the track or, on the upright tasks, if
+$|\theta| > 12^\circ$.}
 \end{table}
 
-\textit{Perturbations} are off unless stated: pushes on the cart with probability 0.02 per step, each a one-step
+\textit{Perturbations} are off unless stated otherwise: pushes on the cart with probability 0.02 per step, each a one-step
 force of 20--40\,N in a random direction; physical parameters drawn per episode (cart mass $\times$0.8--1.2,
 pole mass $\times$0.5--1.5, pole length $\times$0.6--1.4); and Gaussian sensor noise with a standard deviation
 of 5\% of each input's typical magnitude. Every random quantity of an episode comes from its integer seed
@@ -189,27 +193,27 @@ The GA is generational with a population of $P$. Every generation, all genomes a
 scored on the same $E$ freshly drawn training episodes. The two best are copied unchanged and re-evaluated with
 the rest in the next generation, so one lucky evaluation cannot keep a genome on top. Each parent is the best of
 $k$ distinct genomes drawn uniformly at random. With probability 0.7 two parents
-produce two complementary children by uniform crossover; each gene of a child is then
+produce two complementary children by uniform crossover, and otherwise two copies; each gene of a child is then
 perturbed with probability $p_m$ by Gaussian noise of fixed standard deviation $\sigma$.
 
-The variants differ only in crossover. \gan{} inherits each group from one parent, the node crossover of Montana
-and Davis~\cite{montana1989training}; \gag{} inherits every weight independently; \gam{} uses mutation alone. As a
+The variants differ only in crossover. \gan{} inherits each group from one parent (neuron crossover, the node
+crossover of Montana and Davis~\cite{montana1989training}); \gag{} inherits every weight and bias independently
+(weight crossover); \gam{} uses mutation alone. As a
 control, \gah{} crosses each parent, group by group, with a fresh genome from the initialization distribution
-instead of with the other parent: Jones's headless chicken test~\cite{jones1995crossover}. It disrupts as much as
-\gan{} but carries no information between parents.
+instead of with the other parent, as in Jones's headless chicken test~\cite{jones1995crossover}. It disrupts as
+much as \gan{} but takes nothing from the other parent.
 
-Random search (\rs) keeps the two elites and replaces every other genome with a new one from the initialization
-distribution. It shares the network, the budget, the evaluation, the elitism and the model selection with the GA,
-so a difference between them comes from selection and variation. It tests whether these operators do anything
-at all, and is weaker than the random search of Mania et al.~\cite{mania2018simple}, which estimates a gradient.
+Random search (\rs) keeps the two elites and replaces the rest of the population with new genomes from the
+initialization distribution. It shares the network, the budget, the evaluation, the elitism and the model selection with the GA,
+so any difference between them comes from tournament selection and variation.
 
 \subsection{Classical controllers}
 
 A linear-quadratic regulator (LQR) is designed for the upright tasks from the model linearized about upright and
 discretized with a zero-order hold, with Bryson's rule~\cite{bryson1975applied} for the weights: the inverse
 squares of the track limit, typical speeds, the $12^\circ$ angle limit and the force limit. For hanging starts, the
-energy controller of Åström and Furuta~\cite{astrom2000swinging} pumps the pendulum towards the energy of upright
-while keeping the cart near the center, and the LQR takes over within a capture angle. The \textit{a priori}
+energy controller of Åström and Furuta~\cite{astrom2000swinging}, with an added term that keeps the cart near
+the center, pumps the pendulum toward the energy of upright, and the LQR takes over within a capture angle. The \textit{a priori}
 design fixes every constant from the model and limits; the \textit{tuned} design selects the Bryson limits, the
 swing-up gains and the capture angle by grid search on the validation episodes. Both observe what the networks
 observe, noise included.
@@ -217,45 +221,48 @@ observe, noise included.
 \subsection{Protocol and tuning}
 
 Episodes come from three disjoint seed ranges: training seeds drawn at random every generation, 100 validation
-seeds and 100 test seeds. Every run spends its whole budget. At 50 checkpoints the five genomes with the best
-training fitness are scored on the validation episodes, and the run returns the validated genome with the best
-validation score. Its reported score is its mean return on the test episodes, which no decision used. The
+seeds and 100 test seeds. Except in E2, every run spends its whole budget. At 50 checkpoints the five genomes with the best
+training fitness are scored on the validation episodes, and the run returns the genome with the best validation
+score over all checkpoints. Its reported score is its mean return on the test episodes, which no decision used. The
 methods of a task share run seeds and test episodes, so every comparison is paired.
 
 The settings of each method were chosen on the validation episodes, with run seeds the benchmark does not use.
-GA configurations were sampled at random over $h$, $P$, $E$, $k$, $p_m$ and $\sigma$,
-screened on three seeds and confirmed on five to seven more, together with the initial settings of the study.
-Each variant was tuned separately on the same candidates and seeds. Random search was tuned over $P$ and $E$, the
-only settings that affect it, and \gah{} uses the settings of \gan. \task{balance}, which every method solves,
-kept settings fixed in advance ($h = 8$, $P = 50$, $E = 5$, $k = 3$, $p_m = 0.1$, $\sigma = 0.2$). Every GA
-variant selected strong selection ($k = 8$) and large steps ($\sigma \approx 0.6$) on about 8\% of the genes,
-with $P = 50$ and $E = 2$ on the set-point tasks, which buys 2400 and 8000 generations, and $P = 200$, $E = 4$
-and $h = 32$ on \task{swingup}. Tuning narrowed the spread between the variants' mean validation scores from up
+Random GA configurations over $h$, $P$, $E$, $k$, $p_m$ and $\sigma$, together with the untuned initial settings
+of the study, were screened on three seeds and confirmed on five to seven more;
+\task{swingup-setpoint}, the most expensive task, only compared the winners of the other two tasks.
+Each variant was tuned separately on the same candidates and seeds. Random search, which keeps the network size of
+\gan, was tuned over $P$ and $E$, and \gah{} uses the settings of \gan. On \task{balance}, which every method
+solves, the settings were fixed in advance ($h = 8$, $P = 50$, $E = 5$, $k = 3$, $p_m = 0.1$, $\sigma = 0.2$). Tuning gave
+every GA variant strong selection ($k = 8$) and large mutations ($\sigma \approx 0.6$ on about 8\% of the genes),
+with $P = 50$, $E = 2$ and $h = 16$ on \task{setpoint} (2400 generations) and $P = 200$, $E = 4$ and $h = 32$ on
+\task{swingup}. On \task{swingup-setpoint} \gan{} and \gag{} selected the \task{setpoint} settings (8000
+generations) and \gam{} those of \task{swingup}. On the tuning seeds, tuning narrowed the spread between the variants' mean validation scores from up
 to 79 points to at most 5; the repository lists every configuration and its score.
 
 \subsection{Statistics}
 
-Per method we report the number of solved runs, with 95\% Wilson intervals~\cite{wilson1927probable} where
-needed, and the median and interquartile mean (IQM)~\cite{agarwal2021deep} of the test scores, with 95\%
+Per method we report the number of solved runs, (and, for random networks, the solved fraction with a 95\% Wilson
+interval~\cite{wilson1927probable}), and the median and interquartile mean (IQM)~\cite{agarwal2021deep} of the test scores, with 95\%
 percentile bootstrap intervals over runs~\cite{efron1979bootstrap}. Two methods are compared run by run with a
 two-sided sign-flip test of the mean paired difference~\cite{fisher1935design}, exact up to 20 pairs and with
 $10^5$ random sign patterns for 30, and with an exact McNemar test on the runs that only one of them
 solved~\cite{mcnemar1947note}. Effect sizes are the mean
 difference with a paired bootstrap interval and the Vargha--Delaney
 $A_{12}$~\cite{vargha2000critique}, the probability that a run of the first method scores
-higher. p-values are Holm-adjusted~\cite{holm1979simple} over the pairs of methods within a task. With 30 runs the
-sign-flip test detects, with 80\% power, a mean difference of 0.53 standard deviations of the paired differences.
+higher, ties counting half. Every reported $p$-value is adjusted by Holm's method~\cite{holm1979simple} over the
+pairs of methods within a task, and in E2 over its two preregistered hypotheses. With 30 runs the
+sign-flip test detects, with 80\% power at the 5\% level, a mean difference of 0.53 standard deviations of the paired differences.
 
 \subsection{Experiments}
 
 The main benchmark (E1) runs \gan, \gag, \gam{} and \rs{} 30 times on each task, on run seeds 100--129. An earlier
-exploratory benchmark, with the initial settings and a protocol that stopped each run once its network reached
+exploratory benchmark, with the untuned settings and a protocol that stopped each run once its network reached
 the threshold on validation, suggested that neuron crossover beats weight crossover on \task{swingup}. Two
 hypotheses, a higher mean score and more solved runs, were committed to the
 repository~\cite{nosek2018preregistration} before 20 fresh runs per variant tested them (E2, run seeds 200--219)
-with the same untuned settings and stopping protocol. The classical controllers (E3) are deterministic. E4 scores
-the controllers of E1, E3 and E5 under each perturbation and under all three together; E5 trains \gan{} under all
-three; E6 is the tuning study. E7 runs \gah{} 30 times on \task{swingup}, the task on which the variants
+with the same untuned settings and stopping protocol. E3 scores the classical controllers, which are deterministic. E4 scores
+the controllers of E1, E3 and E5 under each perturbation and under all three together; E5 trains \gan{} 30 times per
+task under all three; E6 is the tuning study. E7 runs \gah{} 30 times on \task{swingup}, the task on which the variants
 differed, on the run seeds of E1. Finally, 100\,000 networks drawn from the initialization distribution are
 scored on the test episodes of \task{balance}, and 10\,000 on those of each other task. The study took about 130
 CPU hours.
@@ -281,7 +288,7 @@ the 100 test episodes and brackets hold 95\% bootstrap intervals.
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llrlr@{}}
 \toprule
-task & method & solved & median & IQM \\
+Task & Method & Solved & Median & IQM \\
 \midrule
 \task{balance} & each search method & 30 & 500.0\ci{500.0}{500.0} & 500.0 \\
  & classical & & 500.0 & \\
@@ -313,76 +320,77 @@ score with its 95\% bootstrap interval, and IQM. Classical: the tuned design, a 
 \subsection{\task{CartPole-v1} does not tell a GA from random search}\label{sec:random}
 
 Of the 100\,000 random networks, 1598 (1.6\%, 95\% interval 1.5--1.7\%) solved \task{balance}, and 1097
-scored 500 on every test episode. At that rate, a population of 98 random networks contains a solver with
-probability 0.79. In E1, every run of every method solved the task, and in 24 of its 30 runs random search had
-a network among its first 98 that already scored 500 on validation at the first checkpoint, as in 22 to 24 runs
-of each GA variant. None of the 30\,000 random networks solved a harder task: the best scored 706, 97 and 200,
+scored 500 on every test episode. At that rate, a sample of 98 random networks contains a solver with
+probability 0.79. In E1 every run of every method solved the task. At the first checkpoint, after two generations
+(98 distinct networks), random search already held a network that reached the threshold on validation in 24 of
+its 30 runs, and each GA variant in 22 to 24. None of the 30\,000 random networks solved a harder task: the best scored 706, 97 and 200,
 against thresholds of 850, 350 and 700.
 
-\subsection{On the harder tasks the GA leaves random search behind}
+\subsection{The GA beats random search on the harder tasks}
 
 Random search solved none of its 90 runs on the harder tasks; each GA variant solved at least 22 of 30 on each.
 Paired by seed, \gan{} scored 182.4\ci{174.2}{190.2} points more than \rs{} on \task{setpoint},
 309.4\ci{293.4}{322.6} on \task{swingup} and 611.8\ci{606.5}{617.0} on \task{swingup-setpoint}. Every GA run
-scored above every \rs{} run ($A_{12} = 1$), and all nine comparisons have adjusted $p < 0.001$ on both tests.
-Random search levels off within the first tenth of the budget, at a fitness the GA passes within the first few
-percent (Fig.~\ref{fig:fitness}).
+scored above every \rs{} run ($A_{12} = 1$), and all nine comparisons have $p < 0.001$ on both tests.
+Random search leveled off early, at a fitness the GA passed within the first percent of the budget (Fig.~\ref{fig:fitness}).
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fitness_curves.pdf}
-\caption{Best training fitness per generation: median and interquartile range over the 30 runs of each method;
+\caption{Best training fitness against training episodes: median and interquartile range over the 30 runs of each method;
 dashed, the solved threshold. Fewer episodes per evaluation make the best of a population noisier and higher:
 \rs{} uses 2 on \task{swingup} and the GA 4; \gam{} uses 4 on \task{swingup-setpoint} and the others 2.}
 \label{fig:fitness}
 \end{figure*}
 
-The difference is qualitative. On \task{swingup}, \rs{} networks pass through upright in 97\% of episodes, but
+On 10 test episodes per network, on \task{swingup}, \rs{} networks pass through upright in 97\% of episodes, but
 late (median 6.0\,s) and while the pole spins; they spend 16\% of the second half of an episode within
 $12^\circ$ of upright. GA networks bring the pole up in a median of 1.5\,s and hold it for 89\% (\gag) to 100\%
-(\gam) of the second half. On \task{setpoint}, \rs{} networks keep the pole up but end a median of 0.27\,m from
+(\gam) of the second half. On \task{setpoint}, \rs{} networks keep the pole up but stay a median of 0.27\,m from
 the target, against 0.01\,m for the GA.
 
 \subsection{Crossover adds little and can add failures}\label{sec:crossover}
 
 On \task{setpoint} the three variants solved every run, and every paired difference lies within $\pm2.1$ points
-with an interval that includes zero (adjusted $p \ge 0.32$); the test would have detected about 4 points. On
+with an interval that includes zero ($p \ge 0.32$); the test had 80\% power for a difference of about 4 points. On
 \task{swingup} mutation alone was best: \gam{} solved 30 runs, \gan{} 27 and \gag{} 22. \gam{} scored
 14.7\ci{0.7}{33.0} points more than \gan{} and 38.4\ci{18.9}{61.1} more than \gag{} (both $p < 0.001$, $A_{12}
 = 0.78$ and 0.90) and solved 8 runs that \gag{} did not (McNemar $p = 0.023$). The medians differ by less than 2
-points, so crossover did not lower the typical run; it added failures. \gam{} also reached the threshold soonest,
+points, so crossover added failed runs without lowering the typical run. \gam{} also reached the threshold on validation soonest,
 after a median of 137\,000 episodes against 186\,300 for \gan{} and 230\,300 for \gag. On
-\task{swingup-setpoint} all variants solved every run and lie within 0.6\% of each other; \gan{} scored
-3.9\ci{1.0}{6.7} more than \gam{} (adjusted $p = 0.038$), with \gam{} running its own settings.
+\task{swingup-setpoint} all variants solved every run, with IQMs within 0.6\% of each other; \gan{} scored
+3.9\ci{1.0}{6.7} more than \gam{} ($p = 0.038$), but \gam{} ran there with $h = 32$, $P = 200$ and $E = 4$.
 
 The headless chicken control (E7) did far worse than either crossover. \gah{} solved 14 of 30 runs on
 \task{swingup}, with a median of 309.5; \gan{} scored 81.3\ci{47.7}{112.2} points more ($A_{12} = 0.94$) and
-\gag{} 57.7\ci{27.1}{87.0} more, and every \gam{} run scored above every \gah{} run (adjusted $p \le 0.003$,
-over all ten pairs of the five methods on \task{swingup}).
+\gag{} 57.7\ci{27.1}{87.0} more, and every \gam{} run scored above every \gah{} run (sign-flip tests, $p \le 0.003$ with Holm's method over all ten
+pairs of the five methods on \task{swingup}).
 
 Neuron crossover had the higher mean of the two crossovers on all three harder tasks (+1.1, +23.6 and +1.9
-points), but no difference was significant in E1 (on \task{swingup}, +23.6\ci{-0.7}{49.7}, adjusted $p =
+points), but no difference was significant in E1 (on \task{swingup}, +23.6\ci{$-0.7$}{49.7}, $p =
 0.063$). In the preregistered test (E2), with untuned settings, both hypotheses held: \gan{} scored
-27.1\ci{7.5}{45.3} points more than \gag{} ($A_{12} = 0.77$, adjusted $p = 0.028$) and solved 8 runs that \gag{}
-did not, against 1 the other way (adjusted $p = 0.039$). The untested estimate for \gan{} minus \gam{} was
-$-18.1$\ci{-37.4}{2.6}: mutation alone solved 15 of 20 runs, \gan{} 9 and \gag{} 2.
+27.1\ci{7.5}{45.3} points more than \gag{} ($A_{12} = 0.77$, $p = 0.028$) and solved 8 runs that \gag{}
+did not, against 1 the other way ($p = 0.039$). The difference \gan{} minus \gam{}, which was not preregistered,
+was $-18.1$\ci{$-37.4$}{2.6}: mutation alone solved 15 of 20 runs, \gan{} 9 and \gag{} 2.
 
 \subsection{Comparison with classical control}
 
-Tuning on validation raised the classical controllers by 20 to 120 points, and the tuned designs solve every
-task. The networks still scored higher in 259 of the 270 GA runs on the three harder tasks, by a median of 34
-points on \task{setpoint}, 27 on \task{swingup} and 47 on \task{swingup-setpoint}; on \task{balance} both reach
-the maximum. The two swing up equally fast (median 1.58\,s for the classical design, 1.52 to 1.56\,s for the
-networks), so the networks gain while holding and tracking.
+Tuning on validation raised the test scores of the classical controllers by 20 to 120 points on the harder
+tasks, and the tuned designs solved every task. The networks still scored higher in 259 of the 270 GA runs on the three harder tasks, by a median of 34
+points on \task{setpoint}, 27 on \task{swingup} and 47 on \task{swingup-setpoint}; on \task{balance} 87 of the 90
+GA runs and the classical design reached the maximum. Networks and classical designs swung up equally fast (median 1.58\,s for the classical design, 1.52 to 1.56\,s for the
+networks), so the networks' advantage comes from holding and tracking.
 
 \subsection{Robustness}\label{sec:robust}
 
-Table~\ref{tab:robust} scores the controllers under perturbations that the networks of E1 never met. They lose
-much of their score, and sensor noise is the most damaging perturbation on three of the four tasks. Under noise
-on \task{setpoint}, the networks of every GA variant drop the pole after a median of 19 to 20 steps. They act
+Table~\ref{tab:robust} lists the scores under perturbations that the networks of E1 never met. These \gan{}
+networks lose up to 95\% of their score; for \gan{} sensor noise is the most damaging perturbation on three of the four tasks, and
+for \gag{} and \gam{} on all four. Under noise on \task{setpoint}, the networks of every GA variant end their
+episodes after a median of 19 to 21 steps. They act
 with very high gain: with the cart at rest on its target, the noise alone drives the force to within 5\% of its
-limit in 73 to 83\% of the steps, while the force of an \rs{} network varies by 0.6\,N. The classical controllers
-tolerate noise better, but not changed physics on the swing-up tasks, where energy pumping relies on the nominal
+limit in 73 to 83\% of the steps, while the force of an \rs{} network has a standard deviation of 0.6\,N, against 9.2 to
+9.5\,N. The classical controllers lose less under noise, except the tuned design on \task{swingup}, but changed
+physics costs them 37 to 67\% of their score on the swing-up tasks, where energy pumping relies on the nominal
 model. Trained with all three perturbations (E5), \gan{} networks lose at most 13\% of their nominal score under
 any condition and, with all three present, match the classical controllers on \task{balance} and beat them on the
 other tasks. The price is a lower nominal score, 843 instead of 912 on \task{setpoint}.
@@ -395,7 +403,7 @@ other tasks. The price is a lower nominal score, 843 instead of 912 on \task{set
 \setlength{\tabcolsep}{3.2pt}
 \begin{tabular}{@{}llrrrrr@{}}
 \toprule
-task & controller & nominal & push & physics & noise & all \\
+Task & Controller & Nominal & Push & Physics & Noise & All \\
 \midrule
 \task{balance} & \gan & 500.0 & 492.1 & 500.0 & 354.7 & 276.1 \\
  & \gan$^{\dagger}$ & 500.0 & 499.7 & 500.0 & 500.0 & 491.5 \\
@@ -419,29 +427,29 @@ task & controller & nominal & push & physics & noise & all \\
 \end{tabular}
 \par\smallskip
 \parbox{\columnwidth}{\scriptsize Pushes, randomized physics, sensor noise and all three
-together. \gan$^{\dagger}$: trained under all three (E5). A priori and tuned: the classical designs, which are
+together. \gan: trained on nominal episodes (E1); \gan$^{\dagger}$: trained under all three (E5). A priori and tuned: the classical designs, which are
 identical on \task{balance}.}
 \end{table}
 
 \section{Discussion}
 
-Random networks solve \task{CartPole-v1} often enough that a search method needs no more than its first
-generation, so solving it is no evidence that the method works. Our random search tests whether selection and
+Random networks solve \task{CartPole-v1} so often that random search usually holds a solver after two
+generations, so solving it is no evidence that a method works. Our random search tests whether selection and
 variation do anything at all; it says nothing about stronger simple methods such as the random-direction search
-of Mania et al.~\cite{mania2018simple}.
+of Mania et al.~\cite{mania2018simple}, which estimates a gradient.
 
-Of the two crossovers, exchanging whole neurons was the better, as the competing conventions argument predicts.
-Yet the GA without crossover was the only variant to solve every run, and where all variants solved every run they
+Of the two crossovers, exchanging whole neurons did better, as the competing conventions argument predicts, though
+significantly only in E2.
+Yet the GA without crossover was the only variant to solve every run of E1, and where all variants solved every run they
 differed by less than 1\%. Crossing with a random genome instead of the other parent cost 58 to 81 points, so the genes that
-a parent contributes are far better than random ones, and crossover is more than a large mutation. It still
-disrupted more than it helped: a mutated copy, which stays close to one good parent, did better. Such et al.~\cite{such2017deep} also found a mutation-only
-GA competitive, on networks with millions of weights. Tuning mattered more than the variant: before it, the
-variants differed by up to 79 points of validation score on \task{swingup}, after it by at most 5.
+a parent contributes are far better than random ones, and crossover is more than a large mutation. On \task{swingup} it
+still disrupted more than it helped: a mutated copy, which stays close to one good parent, did better. Such et al.~\cite{such2017deep} also found a mutation-only
+GA competitive, on networks with millions of weights.
 
 The networks probably beat the classical controllers on nominal episodes because they optimize the task's own
 reward under its force limit, while the LQR minimizes a quadratic cost of a linear model; we did not test this.
-With nothing to penalize gain, the same optimization produced \task{setpoint} networks that a noise of 0.6$^\circ$
-in angle saturates. A study that reported nominal scores only would have ranked these brittle networks first.
+With nothing to penalize gain, the same optimization produced \task{setpoint} networks whose force saturates under sensor
+noise of 5\% (0.6$^\circ$ in angle). A study that reported nominal scores only would have ranked these brittle networks first.
 
 \textit{Limitations.} Each method was tuned with a similar, modest effort on the same validation episodes, so the
 comparison is between methods given that effort, not between their best versions. The classical designs have no
@@ -450,11 +458,12 @@ thresholds of the new tasks are our own. Everything runs in simulation without f
 
 \section{Conclusion}
 
-\task{CartPole-v1} is too easy to judge a search method by. On three harder tasks a GA trained small networks
-that solved 22 to 30 of 30 runs per variant and outscored tuned classical controllers in 259 of 270 runs, while
-random search at the same budget solved none of 90. Crossover was not needed, and nominal scores overstated the
-networks until they were trained under perturbations. Stronger baselines, such as model predictive control and
-gradient-based reinforcement learning, and physical hardware are the natural next steps.
+Random networks solve \task{CartPole-v1} too often for it to separate a GA from random search. On three harder
+tasks each GA variant solved 22 to 30 of 30 runs, and its networks outscored tuned classical controllers in 259 of
+270 runs, while random search at the same budget solved none of 90. Crossover was not needed, and networks
+trained on nominal episodes failed under sensor noise until they were trained under perturbations. Next steps are
+stronger baselines, such as model predictive control and gradient-based reinforcement learning, and tests on
+hardware.
 
 \bibliographystyle{IEEEtran}
 \bibliography{IEEEabrv,references}
