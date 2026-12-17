@@ -8,7 +8,7 @@ authors:
 version: 2.0.0
 license: MIT
 date-released: 2026-12-17
-repository-code: "https://github.com/hugoassisj/geneticAlgorithm-NeuralNetwork"
+repository-code: "https://github.com/hugoassisj/neuroevolution-cartpole"
 keywords:
   - neuroevolution
   - genetic algorithm
