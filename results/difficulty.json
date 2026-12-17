@@ -1,0 +1,54 @@
+{
+  "balance": {
+    "networks": 100000,
+    "solved": 1598,
+    "solved fraction": 0.01598,
+    "solved fraction 95% interval": [
+      0.015221161559245926,
+      0.01677602523682612
+    ],
+    "networks scoring the maximum": 1097,
+    "best score": 500.0,
+    "median score": 14.41,
+    "threshold": 475.0
+  },
+  "setpoint": {
+    "networks": 10000,
+    "solved": 0,
+    "solved fraction": 0.0,
+    "solved fraction 95% interval": [
+      0.0,
+      0.00038401247776654115
+    ],
+    "networks scoring the maximum": 0,
+    "best score": 705.7462487312598,
+    "median score": 17.77816647640788,
+    "threshold": 850.0
+  },
+  "swingup": {
+    "networks": 10000,
+    "solved": 0,
+    "solved fraction": 0.0,
+    "solved fraction 95% interval": [
+      0.0,
+      0.00038401247776654115
+    ],
+    "networks scoring the maximum": 0,
+    "best score": 97.43468020058684,
+    "median score": 1.3071434752773752,
+    "threshold": 350.0
+  },
+  "swingup-setpoint": {
+    "networks": 10000,
+    "solved": 0,
+    "solved fraction": 0.0,
+    "solved fraction 95% interval": [
+      0.0,
+      0.00038401247776654115
+    ],
+    "networks scoring the maximum": 0,
+    "best score": 199.56488697612988,
+    "median score": 1.5935331525115757,
+    "threshold": 700.0
+  }
+}

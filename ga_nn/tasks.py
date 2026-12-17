@@ -31,6 +31,8 @@ RANDOMIZED_SCALE_RANGES = {
     "pole_half_length": (0.6, 1.4),
 }
 
+ALL_PERTURBATIONS = {"push_probability": 0.02, "randomize_physics": True, "observation_noise": 0.05}
+
 
 TRAINING_SEEDS_END = 1_000_000_000
 VALIDATION_SEEDS_START = TRAINING_SEEDS_END

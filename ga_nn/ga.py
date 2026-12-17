@@ -6,7 +6,7 @@ import numpy as np
 
 GenomeFactory = Callable[[np.random.Generator], np.ndarray]
 FitnessFunction = Callable[[np.ndarray, int], np.ndarray]
-CROSSOVERS = ("neuron", "gene", "none")
+CROSSOVERS = ("neuron", "gene", "none", "headless")
 
 
 @dataclass(frozen=True)
@@ -91,15 +91,20 @@ def next_generation(
     config: GAConfig,
     rng: np.random.Generator,
     neuron_groups: np.ndarray | None = None,
+    new_genome: GenomeFactory | None = None,
 ) -> np.ndarray:
-    groups = neuron_groups if config.crossover == "neuron" else None
+    groups = neuron_groups if config.crossover in ("neuron", "headless") else None
     size = len(population)
     offspring = [population[i].copy() for i in rank_order(fitness)[:config.elite_count]]
     while len(offspring) < size:
         mother = population[tournament_select(fitness, config.tournament_size, rng)]
         father = population[tournament_select(fitness, config.tournament_size, rng)]
         if config.crossover != "none" and rng.random() < config.crossover_rate:
-            children = uniform_crossover(mother, father, rng, groups)
+            if config.crossover == "headless":
+                children = tuple(uniform_crossover(parent, new_genome(rng), rng, groups)[0]
+                                 for parent in (mother, father))
+            else:
+                children = uniform_crossover(mother, father, rng, groups)
         else:
             children = (mother.copy(), father.copy())
         for child in children[:size - len(offspring)]:
@@ -123,8 +128,8 @@ class GeneticAlgorithm:
 
     def _checked_groups(self, neuron_groups: np.ndarray | None) -> np.ndarray | None:
         if neuron_groups is None:
-            if self.config.crossover == "neuron":
-                raise ValueError("crossover='neuron' needs neuron_groups")
+            if self.config.crossover in ("neuron", "headless"):
+                raise ValueError(f"crossover={self.config.crossover!r} needs neuron_groups")
             return None
         neuron_groups = np.asarray(neuron_groups, dtype=np.int64)
         if neuron_groups.shape != self.population.shape[1:] or neuron_groups.min() < 0:
@@ -135,7 +140,7 @@ class GeneticAlgorithm:
         return np.stack([self.new_genome(self.rng) for _ in range(count)])
 
     def breed(self, fitness: np.ndarray) -> np.ndarray:
-        return next_generation(self.population, fitness, self.config, self.rng, self.neuron_groups)
+        return next_generation(self.population, fitness, self.config, self.rng, self.neuron_groups, self.new_genome)
 
     def run(
         self,

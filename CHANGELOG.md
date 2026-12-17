@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- A six-page paper in the IEEE conference format, in `article/`, with its LaTeX source and print figures.
+- A crossover control, `ga:headless`: neuron crossover with a random genome instead of the other parent
+  (Jones, 1995), run 30 times on `swingup` (`results/headless/`).
+- The fraction of randomly drawn networks that solve each task (`scripts/analyze_difficulty.py`,
+  `results/difficulty.json`).
+- A classical design tuned under pushes, randomized physics and sensor noise
+  (`scripts/tune_classical.py --perturbed`), so that networks trained under perturbations are compared
+  with a controller tuned under the same conditions.
+
+### Changed
+- The README is organized around one results table, with animations of equal size side by side.
+- Explanations drawn inside the figures moved to the paper's captions, and figure text is larger.
+
 ## 2.0.0 — 2026-12-17
 
 A complete rewrite after a full review of version 1.0. The project grew from a single CartPole script
