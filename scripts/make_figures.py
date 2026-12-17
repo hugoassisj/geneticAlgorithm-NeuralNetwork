@@ -491,8 +491,8 @@ def figure_animations() -> None:
 def article_figures(results: dict) -> None:
     with plt.rc_context(ARTICLE_STYLE):
         figure_test_scores(results, ARTICLE_FIGURES / "test_scores.pdf", columns=4, width=ARTICLE_TEXT_WIDTH / 4,
-                           height=1.75, marker_points=2.6, names=ARTICLE_NAMES)
-        figure_fitness(results, ARTICLE_FIGURES / "fitness_curves.pdf", width=ARTICLE_TEXT_WIDTH / 3, height=1.7,
+                           height=1.55, marker_points=2.6, names=ARTICLE_NAMES)
+        figure_fitness(results, ARTICLE_FIGURES / "fitness_curves.pdf", width=ARTICLE_TEXT_WIDTH / 3, height=1.5,
                        names=ARTICLE_NAMES, line_width=1.1)
 
 
