@@ -178,7 +178,8 @@ def figure_fitness(results: dict) -> None:
     fig.subplots_adjust(wspace=0.3)
     caption(fig, "Median (line) and interquartile range (band) over independent runs of each generation's best "
             "fitness, a mean over that generation's training episodes. With fewer episodes per evaluation the "
-            "best of a population is noisier and higher (random search uses 2 on swingup, the GA 4). Dashed: "
+            "best of a population is noisier and higher: random search uses 2 on swingup and the GA 4; mutation "
+            "only uses 4 on swingup-setpoint and the other methods 2. Dashed: "
             "solved threshold. Not shown: balance, where a network of the first, random generation already "
             "scores 500 in most runs.", -0.06)
     save(fig, "fitness_curves.png")
@@ -324,11 +325,12 @@ def draw_tuning_panel(ax, reports: dict[str, dict], classical_score: float | Non
     configs = sorted({index for scores in means.values() for index in scores},
                      key=lambda index: -np.mean([scores[index] for scores in means.values() if index in scores]))
     offsets = np.linspace(-0.22, 0.22, len(reports)) if len(reports) > 1 else [0.0]
-    selected = {report["selected"] for report in reports.values()}
+    half_width = (offsets[1] - offsets[0]) / 2 if len(reports) > 1 else 0.45
     for position, index in enumerate(configs):
-        if index in selected:
-            ax.axvspan(position - 0.45, position + 0.45, color=GRID, zorder=0)
         for offset, (variant, scores) in zip(offsets, means.items(), strict=True):
+            if index == reports[variant]["selected"]:
+                ax.axvspan(position + offset - half_width, position + offset + half_width, color=GRID, zorder=0,
+                           linewidth=0)
             if index in scores:
                 ax.plot(position + offset, scores[index], marker="o", markersize=5, color=VARIANTS[variant][0],
                         markeredgecolor="white", markeredgewidth=0.6, linestyle="none", zorder=3)
@@ -360,7 +362,7 @@ def figure_tuning() -> None:
     axes[1][0].set_ylabel("mean validation return")
     legend = [plt.Line2D([], [], marker="o", linestyle="none", color=VARIANTS[variant][0], label=VARIANTS[variant][1])
               for variant in VARIANTS]
-    legend += [Rectangle((0, 0), 1, 1, color=GRID, label="selected configuration"),
+    legend += [Rectangle((0, 0), 1, 1, color=GRID, label="configuration selected by that method"),
                plt.Line2D([], [], color=INK, linestyle=(0, (1, 2)), label="classical controller, tuned on validation")]
     fig.legend(handles=legend, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.93))
     fig.subplots_adjust(top=0.86, hspace=0.45, wspace=0.28)
