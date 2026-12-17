@@ -1,3 +1,4 @@
+import dataclasses
 import json
 
 import numpy as np
@@ -141,3 +142,33 @@ def test_benchmarks_run_on_several_machines_merge_into_one_paired_record(tmp_pat
         benchmark.merge_record_files([tmp_path / "ga-0-1.json", tmp_path / "ga-0-1.json"], tmp_path / "x.json")
     with pytest.raises(ValueError, match="same run seeds"):
         benchmark.merge_record_files([tmp_path / "ga-0-1.json", tmp_path / "random.json"], tmp_path / "x.json")
+
+
+def test_an_interrupted_benchmark_resumes_where_it_stopped(tmp_path, capsys):
+    common = ["benchmark", "--task", "balance", "--generations", "2", "--population", "6", "--episodes", "1",
+              "--validation-episodes", "3", "--test-episodes", "3", "--max-steps", "50", "--workers", "1",
+              "--variants", "ga:neuron", "random-search", "--runs", "2"]
+    fresh = tmp_path / "fresh.json"
+    assert cli.main([*common, "--output", str(fresh)]) == 0
+    assert not benchmark.journal_path(fresh).exists()
+
+    resumed = tmp_path / "resumed.json"
+    journal = benchmark.journal_path(resumed)
+    variants = cli.benchmark_variants(cli.build_parser().parse_args([*common, "--output", str(resumed)]))
+    environment_now = benchmark.environment()
+    benchmark.open_journal(journal, variants, environment_now)
+    first = benchmark.run_benchmark({"ga:neuron": variants["ga:neuron"]}, 1, test_episodes=3, workers=1,
+                                    first_seed=0, progress=None)
+    benchmark.append_to_journal(journal, first[0])
+    with journal.open("a") as file:
+        file.write('{"variant": "random-search", "trunc')
+    capsys.readouterr()
+    assert cli.main([*common, "--output", str(resumed)]) == 0
+    assert "1 runs already done" in capsys.readouterr().out
+    assert not journal.exists()
+    untimed = [dataclasses.replace(record, seconds=0.0) for record in benchmark.load_records(resumed)]
+    assert untimed == [dataclasses.replace(record, seconds=0.0) for record in benchmark.load_records(fresh)]
+
+    benchmark.open_journal(journal, variants, environment_now)
+    with pytest.raises(ValueError, match="delete it to start over"):
+        benchmark.open_journal(journal, {"ga:neuron": variants["random-search"]}, environment_now)
