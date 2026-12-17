@@ -10,7 +10,7 @@ from matplotlib.colors import to_rgb
 from matplotlib.patches import Rectangle
 
 from ga_nn import cli, physics
-from ga_nn.benchmark import model_filename
+from ga_nn.benchmark import markdown_table, model_filename
 from ga_nn.model import load_controller
 from ga_nn.mujoco_replay import MuJoCoCartPole
 from ga_nn.physics import Physics
@@ -378,13 +378,32 @@ def representative_run(results: dict, task: str) -> dict:
     return min(candidates, key=lambda run: (abs(run["test_score"] - median), run["seed"]))
 
 
+MODELS_README = """# Pre-trained controllers
+
+Each file is the network returned by one run of the main benchmark (`results/main/<task>.json`): among the
+runs of `{variant}` that solved the task, the one whose test score is closest to their median. Scores are
+mean returns over the 100 test episodes.
+
+{table}
+
+Replay one with `python -m ga_nn play models/<file> --mujoco`, or drive it with `--interactive`.
+`python scripts/make_figures.py models` regenerates this folder.
+"""
+
+
 def select_models(results: dict) -> None:
     MODELS.mkdir(exist_ok=True)
-    for task in results:
+    rows = []
+    for task in [task for task in TASK_ORDER if task in results]:
         run = representative_run(results, task)
         source = MAIN / "models" / model_filename(task, SHOWCASE_VARIANT, run["seed"])
         shutil.copyfile(source, MODELS / f"{task}.npz")
+        rows.append([f"`{task}.npz`", str(run["seed"]), f"{run['test_score']:.1f}", f"{run['mujoco_score']:.1f}",
+                     f"{TASKS[task].solved_score:g}"])
         print(f"models/{task}.npz <- {source.relative_to(ROOT)} (test score {run['test_score']:.1f})")
+    table = markdown_table(["file", "run seed", "test score", "MuJoCo score", "solved threshold"], rows)
+    (MODELS / "README.md").write_text(MODELS_README.format(variant=SHOWCASE_VARIANT, table=table))
+    wrote(MODELS / "README.md")
 
 
 def draw_strobe(ax, trajectory, until: int, every: int = 3) -> None:
