@@ -54,3 +54,10 @@ python -m ga_nn benchmark --task swingup --runs 20 --first-seed 200 \
 - **E1**: mean difference `ga:neuron` − `ga:none` with a 95 % paired bootstrap interval.
 - The outcome is reported whatever it is, in `docs/PAPER.md` and the README, next to the exploratory
   result.
+
+---
+
+*Note added on 2026-12-17, after the experiment. The text above is unchanged since it was committed. The
+files it names were later moved: `results/swingup.json` is now `results/exploratory/swingup.json` and
+`results/confirmatory_swingup.json` is now `results/confirmatory/swingup.json`. The outcome is reported
+in Section 4.3 of [PAPER.md](PAPER.md).*

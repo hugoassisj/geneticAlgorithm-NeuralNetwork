@@ -6,14 +6,14 @@ A complete rewrite after a full review of version 1.0. The project grew from a s
 into a tested package with four control tasks, a physics model validated against Gymnasium and MuJoCo,
 and a benchmark that reports results over independent runs on held-out episodes.
 
-### Fixed — problems found in 1.0
+### Fixed (problems found in 1.0)
 
 Genetic algorithm
 - Crossover computed the average of the two parents and then discarded it, returning two *new random*
   networks. Every crossover was in effect a random restart.
 - Tournament candidates were drawn from indices 1 to n−1, and the elite was stored at index 0, so the
-  best individual could never become a parent. (The selection function's outer loop was also dead code:
-  it returned during its first iteration.)
+  elite could never be picked as a parent. (The selection function's outer loop was also dead code: it
+  returned during its first iteration.)
 - Mutation only shuffled the rows of each weight matrix, so it never produced a new weight value. When
   no crossover happened it shuffled the parents themselves, in place: individuals shared between
   generations (the elite was copied forward by reference) could change after being evaluated.
@@ -54,10 +54,10 @@ Persistence and tooling
 - Classical reference controllers: LQR, and energy-based swing-up with an LQR catch.
 - A training protocol with separate training, validation and test episodes: every run spends its whole
   budget, and the returned network is chosen on validation episodes.
-- `benchmark` command: independent runs, Wilson and bootstrap confidence intervals, paired exact tests
-  between variants (sign-flip and McNemar, Holm-adjusted), re-scoring in MuJoCo and Gymnasium, raw
-  results as JSON. Interrupted benchmarks resume; parts run on several machines combine with `merge`.
-  `summarize` recomputes the statistics from saved results.
+- `benchmark` command: independent runs, Wilson and bootstrap confidence intervals, paired tests between
+  variants (sign-flip, exact up to 20 pairs, and exact McNemar, Holm-adjusted), re-scoring in MuJoCo and
+  Gymnasium, raw results as JSON. Interrupted benchmarks resume; parts run on several machines combine
+  with `merge`. `summarize` recomputes the statistics from saved results.
 - A tuning study of every method on validation episodes (`scripts/tune.py`,
   `scripts/tune_classical.py`).
 - Animated GIFs, an interactive window (click to move the target, arrow keys push the cart), and fitness

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,7 @@ name = "ga-nn"
 version = "2.0.0"
 description = "Neuroevolution of cart-pole controllers (balance, set-point tracking, swing-up) with a genetic algorithm, validated against Gymnasium and MuJoCo."
 readme = "README.md"
+license = "MIT"
 authors = [{ name = "Hugo Assis Juste" }]
 requires-python = ">=3.10"
 dependencies = [

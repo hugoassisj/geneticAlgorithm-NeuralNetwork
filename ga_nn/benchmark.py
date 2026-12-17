@@ -401,11 +401,11 @@ def format_comparisons(comparisons: Sequence[Comparison]) -> str:
     return markdown_table(header, rows)
 
 
-COMPARISONS_TITLE = ("Paired comparisons (runs matched by seed; two-sided exact tests; in brackets, p-values "
-                     "Holm-adjusted over the comparisons in this table; detectable: the mean difference that the "
-                     "sign-flip test detects with 80 % power at α = 0.05, given the observed spread of the paired "
-                     "differences; A12: probability that a run of the first variant scores higher than a run of the "
-                     "second):")
+COMPARISONS_TITLE = ("Paired comparisons (runs matched by seed; two-sided tests, sign-flip exact up to 20 pairs and "
+                     "Monte Carlo above; in brackets, p-values Holm-adjusted over the comparisons in this table; "
+                     "detectable: the mean difference that the sign-flip test detects with 80 % power at α = 0.05, "
+                     "given the observed spread of the paired differences; A12: probability that a run of the first "
+                     "variant scores higher than a run of the second):")
 
 
 def report(records: Sequence[RunRecord]) -> str:
