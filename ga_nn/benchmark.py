@@ -21,6 +21,7 @@ from .train import TrainConfig, train
 
 Job = tuple[str, TrainConfig, int, Path | None]
 DEFAULT_TEST_EPISODES = 100
+VARIANT_ORDER = ("ga:neuron", "ga:gene", "ga:none", "random-search")
 
 
 @dataclass(frozen=True)
@@ -444,7 +445,9 @@ def merge_record_files(paths: Sequence[Path], output: Path) -> None:
     seeds = {frozenset(run["seed"] for run in runs if run["variant"] == name) for name in variants}
     if len(seeds) != 1:
         raise ValueError("every variant needs the same run seeds, so that the comparisons stay paired")
-    order = list(variants)
+    rank = {name: position for position, name in enumerate(VARIANT_ORDER)}
+    order = sorted(variants, key=lambda name: rank.get(name, len(rank)))
+    variants = {name: variants[name] for name in order}
     runs.sort(key=lambda run: (order.index(run["variant"]), run["seed"]))
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)

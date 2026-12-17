@@ -186,14 +186,13 @@ def swarm_offsets(values: np.ndarray, x_diameter: float, y_diameter: float, half
     slots = [0.0] + [sign * k * x_diameter for k in range(1, int(half_width / x_diameter) + 1) for sign in (1, -1)]
     placed: list[tuple[float, float]] = []
     offsets = np.zeros(len(values))
+
+    def clearance(x: float, y: float) -> float:
+        return min((((x - px) / x_diameter) ** 2 + ((y - py) / y_diameter) ** 2 for px, py in placed), default=np.inf)
+
     for index in np.argsort(values, kind="stable"):
         y = values[index]
-
-        def clearance(x: float) -> float:
-            return min((((x - px) / x_diameter) ** 2 + ((y - py) / y_diameter) ** 2 for px, py in placed),
-                       default=np.inf)
-
-        offsets[index] = next((x for x in slots if clearance(x) >= 1), max(slots, key=clearance))
+        offsets[index] = next((x for x in slots if clearance(x, y) >= 1), max(slots, key=lambda x: clearance(x, y)))
         placed.append((offsets[index], y))
     return offsets
 
