@@ -23,7 +23,7 @@ for task in balance setpoint swingup swingup-setpoint; do
         --output "results/main/$task.json" --save-models results/main/models
 done
 
-for task in balance setpoint swingup; do
+for task in balance setpoint swingup swingup-setpoint; do
     benchmark --task "$task" --runs 30 --first-seed 100 --variants ga:neuron \
         --push-probability 0.02 --randomize-physics --observation-noise 0.05 \
         --output "results/perturbed-training/$task.json" --save-models results/perturbed-training/models
