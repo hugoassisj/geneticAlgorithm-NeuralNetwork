@@ -6,7 +6,7 @@ authors:
   - given-names: Hugo
     family-names: Assis Juste
 version: 2.0.0
-date-released: 2026-12-16
+date-released: 2026-12-17
 repository-code: "https://github.com/hugoassisj/geneticAlgorithm-NeuralNetwork"
 keywords:
   - neuroevolution
