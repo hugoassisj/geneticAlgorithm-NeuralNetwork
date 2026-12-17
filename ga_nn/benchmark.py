@@ -7,7 +7,7 @@ import platform
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -100,25 +100,34 @@ def run_benchmark(
     first_seed: int = 0,
     progress: Callable[[str], None] | None = print,
     models_dir: Path | None = None,
+    completed: Sequence[RunRecord] = (),
+    on_record: Callable[[RunRecord], None] | None = None,
 ) -> list[RunRecord]:
+    done = {(record.variant, record.seed) for record in completed}
     jobs = [
         (name, dataclasses.replace(config, seed=seed), test_episodes, models_dir)
         for seed in range(first_seed, first_seed + runs)
         for name, config in variants.items()
+        if (name, seed) not in done
     ]
-    announce = progress or (lambda message: None)
+    records = list(completed)
 
-    def collect(outcomes) -> list[RunRecord]:
-        records = []
-        for record in outcomes:
-            announce(describe(record))
-            records.append(record)
-        return records
+    def keep(record: RunRecord) -> None:
+        if progress:
+            progress(describe(record))
+        if on_record:
+            on_record(record)
+        records.append(record)
 
     if workers == 1:
-        return collect(map(run_once, jobs))
-    with ProcessPoolExecutor(max_workers=workers) as executor:
-        return collect(executor.map(run_once, jobs))
+        for job in jobs:
+            keep(run_once(job))
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as executor:
+            for future in as_completed([executor.submit(run_once, job) for job in jobs]):
+                keep(future.result())
+    order = list(variants)
+    return sorted(records, key=lambda record: (record.seed, order.index(record.variant)))
 
 
 def wilson_interval(successes: int, trials: int, z: float = 1.96) -> tuple[float, float]:
@@ -426,10 +435,40 @@ def merge_record_files(paths: Sequence[Path], output: Path) -> None:
     output.write_text(json.dumps({"environments": environments, "variants": variants, "runs": runs}, indent=1))
 
 
+def record_from_dict(run: dict) -> RunRecord:
+    return RunRecord(**{**run, "best_history": tuple(run["best_history"]), "mean_history": tuple(run["mean_history"])})
+
+
 def load_records(path: Path) -> list[RunRecord]:
-    runs = json.loads(Path(path).read_text())["runs"]
-    return [RunRecord(**{**run, "best_history": tuple(run["best_history"]), "mean_history": tuple(run["mean_history"])})
-            for run in runs]
+    return [record_from_dict(run) for run in json.loads(Path(path).read_text())["runs"]]
+
+
+def journal_path(output: Path) -> Path:
+    return Path(output).with_name(f"{Path(output).stem}.partial.jsonl")
+
+
+def open_journal(path: Path, variants: dict[str, TrainConfig], environment_now: dict) -> tuple[dict, list[RunRecord]]:
+    settings = json.loads(json.dumps({name: config_as_dict(config) for name, config in variants.items()}))
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"variants": settings, "environment": environment_now}) + "\n")
+        return environment_now, []
+    header, *lines = path.read_text().splitlines()
+    started = json.loads(header)
+    if started["variants"] != settings or started["environment"]["code_version"] != environment_now["code_version"]:
+        raise ValueError(f"{path} holds runs of other settings or another code version; delete it to start over")
+    records = []
+    for line in lines:
+        try:
+            records.append(record_from_dict(json.loads(line)))
+        except json.JSONDecodeError:
+            break
+    return started["environment"], records
+
+
+def append_to_journal(path: Path, record: RunRecord) -> None:
+    with Path(path).open("a") as journal:
+        journal.write(json.dumps(dataclasses.asdict(record)) + "\n")
 
 
 def code_version() -> str | None:
