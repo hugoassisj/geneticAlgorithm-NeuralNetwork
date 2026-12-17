@@ -314,8 +314,8 @@ def draw_crossover(ax, box: Box, parents: list[list[str]], child: list[str]) -> 
         ax.text(strip_left - 1.2, y, label, ha="right", va="center", fontsize=SMALL_SIZE, color=SECONDARY_INK)
         draw_strip(ax, strip_left, y, colors, cell=GENE_CELL, block_size=3, block_gap=BLOCK_GAP)
     draw_card_text(ax, box, "Neuron-level crossover",
-                   f"with probability {SETTINGS['crossover_rate']}, each neuron's whole block\n"
-                   "comes from one parent or the other")
+                   f"with probability {SETTINGS['crossover_rate']}, whole neurons from either parent\n"
+                   "(also compared: single genes, and none)")
 
 
 def draw_mutation(ax, box: Box, child: list[str], mutant: list[str]) -> None:
