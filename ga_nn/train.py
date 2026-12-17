@@ -42,6 +42,11 @@ RECIPES = {
                                            mutation_sigma=0.597)),
 }
 VARIANT_RECIPES = {
+    "ga:none": {
+        "swingup-setpoint": Recipe(hidden=(32,), generations=1000, episodes=4,
+                                   ga=GAConfig(population_size=200, tournament_size=8, mutation_rate=0.082,
+                                               mutation_sigma=0.662)),
+    },
     "random-search": {
         "setpoint": RECIPES["setpoint"].resized(population_size=100, episodes=2),
         "swingup": RECIPES["swingup"].resized(population_size=200, episodes=2),
