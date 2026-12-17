@@ -396,14 +396,14 @@ Of 100 000 networks drawn from the initialization distribution (E8), 1 598 solve
 episodes (1.6 %, 95 % Wilson interval 1.5–1.7 %), and 1 097 scored 500 on every one of them. At that rate a
 group of 98 random networks contains a solver with probability 0.79. Earlier measurements agree: random
 weight guessing solved single-pole balancing in about 200 evaluations on average (Gomez, Schmidhuber &
-Miikkulainen, 2008), and more than 3 % of random networks solve `CartPole-v0` (Oller, Glasmachers & Cuccu,
+Miikkulainen, 2008), and more than 3 % of random linear policies solve `CartPole-v0` (Oller, Glasmachers & Cuccu,
 2020). None of the 10 000 random networks of each harder task solved it; the best scored 705.7 on
 `setpoint`, 97.4 on `swingup` and 199.6 on `swingup-setpoint`.
 
 Every run of every method solved the task, and 116 of the 120 returned networks scored the maximum of
 500 on all 100 test episodes. Random search was as fast as the GA: in 24 of its 30 runs, a network among
-the first 98 sampled from the initialization distribution already scored 500 on validation at the first
-checkpoint, as in 22 to 24 runs of each GA variant. On this task a success says nothing about the search
+the first 98 sampled from the initialization distribution already reached the solved threshold on validation
+at the first checkpoint, as in 22 to 24 runs of each GA variant. On this task a success says nothing about the search
 method; Mania, Guy & Recht (2018) made a related observation for linear policies on locomotion
 benchmarks.
 
@@ -556,17 +556,19 @@ table below also gives `ga:gene` and `ga:none`.*
 single scores for the classical controllers.*
 
 Networks trained without perturbations lose much of their score under conditions they never saw. Sensor
-noise is the most damaging on three of the four tasks; on `swingup`, randomized physics costs
-`ga:neuron` more. On `setpoint`, the networks of every GA variant drop the pole after a median of 19 to
-20 steps (0.4 s). They act with very high gain: with the cart at rest on its target, the noise alone
-drives a network's force to within 5 % of the ±10 N limit in 73 to 83 % of the steps (median over the
-runs of each variant), while the force of a random-search network varies by 0.6 N. Nothing in noise-free
-training penalizes such gain, and the precise tracking it buys is probably what separates 912 from 726.
-On `balance` the IQM of `ga:neuron` falls from 500 to 355 under noise; on `swingup`, randomized physics
-roughly halves the score; on `swingup-setpoint`, noise leaves 186 of 868. The classical controllers
-tolerate noise better (the tuned LQR keeps 675 of its 877 on `setpoint`) but not changed physics on the
-swing-up tasks (413 to 138 on `swingup`, 818 to 395 on `swingup-setpoint`), where energy pumping relies
-on the nominal model.
+noise is the most damaging perturbation for `ga:neuron` on three of the four tasks (on `swingup`,
+randomized physics costs it more) and for `ga:gene` and `ga:mutation` on all four. On `setpoint`, the
+networks of every GA variant end their episodes after a median of 19 to 21 steps (0.4 s). They act with
+very high gain: with the cart at rest on its target, the noise alone drives a network's force to within
+5 % of the ±10 N limit in 73 to 83 % of the steps (median over the runs of each variant). The force of a
+random-search network has a standard deviation of 0.6 N there, against 9.2 to 9.5 N for the GA
+variants. Nothing in noise-free training penalizes such gain, and the precise tracking it buys is
+probably what separates 912 from 726. On `balance` the IQM of `ga:neuron` falls from 500 to 355 under
+noise; on `swingup`, randomized physics roughly halves the score; on `swingup-setpoint`, noise leaves
+186 of 868. The classical controllers lose less under noise, except the tuned design on `swingup`
+(the tuned LQR keeps 675 of its 877 on `setpoint`), but changed physics costs them 37 to 67 % of their
+score on the swing-up tasks (413 to 138 on `swingup`, 818 to 395 on `swingup-setpoint`), where energy
+pumping relies on the nominal model.
 
 Trained with all three perturbations on (E5), `ga:neuron` networks lose at most 13 % of their score
 under any condition. Under all three at once they reach 491.5 on `balance` (the same as the classical
@@ -648,8 +650,8 @@ a quadratic cost of a linear model. The same optimization, with nothing to penal
 in angle, 12 cm in position) saturates their output, and they fail within half a second. Training under
 the perturbations removed the failure at a cost in nominal score (on `setpoint`, an IQM of 843 instead
 of 912, below the threshold of 850), and under all three perturbations combined those networks matched
-the classical designs on `balance` and scored higher on the other tasks, as domain randomization would
-predict (Tobin et al., 2017). A study that reports nominal scores only would have ranked the brittle
+the classical designs on `balance` and scored higher on the other tasks, as dynamics randomization would
+predict (Peng et al., 2018). A study that reports nominal scores only would have ranked the brittle
 networks first.
 
 ## 6. Threats to validity
@@ -764,6 +766,8 @@ variant.
 - Oller, D., Glasmachers, T., & Cuccu, G. (2020). Analyzing reinforcement learning benchmarks with random
   weight guessing. *Proceedings of the 19th International Conference on Autonomous Agents and Multiagent
   Systems*, 975–982.
+- Peng, X. B., Andrychowicz, M., Zaremba, W., & Abbeel, P. (2018). Sim-to-real transfer of robotic control
+  with dynamics randomization. *IEEE International Conference on Robotics and Automation*, 3803–3810.
 - Stanley, K. O., & Miikkulainen, R. (2002). Evolving neural networks through augmenting topologies.
   *Evolutionary Computation*, 10(2), 99–127.
 - Such, F. P., Madhavan, V., Conti, E., Lehman, J., Stanley, K. O., & Clune, J. (2017). *Deep
@@ -771,9 +775,6 @@ variant.
   reinforcement learning*. arXiv:1712.06567.
 - Tassa, Y., Doron, Y., Muldal, A., Erez, T., Li, Y., de Las Casas, D., et al. (2018). *DeepMind Control
   Suite*. arXiv:1801.00690.
-- Tobin, J., Fong, R., Ray, A., Schneider, J., Zaremba, W., & Abbeel, P. (2017). Domain randomization
-  for transferring deep neural networks from simulation to the real world. *IEEE/RSJ International
-  Conference on Intelligent Robots and Systems*, 23–30.
 - Todorov, E., Erez, T., & Tassa, Y. (2012). MuJoCo: a physics engine for model-based control. *IEEE/RSJ
   International Conference on Intelligent Robots and Systems*, 5026–5033.
 - Towers, M., Kwiatkowski, A., Balis, J., De Cola, G., Deleu, T., Goulão, M., et al. (2025). Gymnasium:
