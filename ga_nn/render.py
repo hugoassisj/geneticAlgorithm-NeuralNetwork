@@ -15,19 +15,28 @@ FORCE_ARROW_METERS_PER_NEWTON = 0.05
 SMALLEST_DRAWN_FORCE = 0.5
 ARROW_GAP = 0.05
 PUSH_ARROW_METERS_PER_NEWTON = 0.02
+PANEL_WIDTH = 7.0
 INK, SECONDARY_INK, TRACK_COLOR = "#191919", "#666666", "#bdbdbd"
 CART_COLOR, POLE_COLOR, FORCE_COLOR, TARGET_COLOR, PUSH_COLOR = INK, "#257de0", "#e76624", SECONDARY_INK, "#009e7e"
 
 
+def drawing_xlim() -> tuple[float, float]:
+    return -physics.TRACK_LIMIT - 0.4, physics.TRACK_LIMIT + 0.4
+
+
+def drawing_ylim(pole_length: float, pole_can_hang: bool) -> tuple[float, float]:
+    return (-pole_length - 0.3 if pole_can_hang else TRACK_HEIGHT - 0.3), pole_length + 0.3
+
+
 class CartPoleDrawing:
-    def __init__(self, ax, pole_half_length: float = physics.POLE_HALF_LENGTH, show_target: bool = False):
+    def __init__(self, ax, pole_half_length: float = physics.POLE_HALF_LENGTH, show_target: bool = False,
+                 pole_can_hang: bool = True):
         from matplotlib.patches import Circle, FancyBboxPatch
 
         self.ax = ax
         self.pole_length = 2.0 * pole_half_length
-        limit = physics.TRACK_LIMIT
-        ax.set_xlim(-limit - 0.4, limit + 0.4)
-        ax.set_ylim(-self.pole_length - 0.3, self.pole_length + 0.3)
+        ax.set_xlim(*drawing_xlim())
+        ax.set_ylim(*drawing_ylim(self.pole_length, pole_can_hang))
         ax.set_aspect("equal")
         ax.grid(False)
         ax.set_yticks([])
@@ -35,6 +44,7 @@ class CartPoleDrawing:
         ax.tick_params(axis="x", length=0, labelsize=8, labelcolor=SECONDARY_INK, pad=2)
         for spine in ax.spines.values():
             spine.set_visible(False)
+        limit = physics.TRACK_LIMIT
         ax.plot([-limit, limit], [TRACK_HEIGHT, TRACK_HEIGHT], color=TRACK_COLOR, linewidth=2, zorder=0,
                 solid_capstyle="butt")
         for edge in (-limit, limit):
@@ -122,11 +132,14 @@ def save_animation_grid(trajectories: Sequence[Trajectory], titles: Sequence[str
     steps_per_frame = max(1, round(1.0 / (fps * dt)))
     length = max(len(trajectory) for trajectory in trajectories)
     rows = -(-len(trajectories) // columns)
-    fig, axes = plt.subplots(rows, columns, figsize=(7 * columns, 2.9 * rows), squeeze=False)
+    pole_can_hang = any(np.any(np.cos(trajectory.theta) < 0) for trajectory in trajectories)
+    pole_length = 2.0 * max(trajectory.pole_half_length for trajectory in trajectories)
+    row_height = PANEL_WIDTH * np.ptp(drawing_ylim(pole_length, pole_can_hang)) / np.ptp(drawing_xlim()) + 0.75
+    fig, axes = plt.subplots(rows, columns, figsize=(PANEL_WIDTH * columns, row_height * rows), squeeze=False)
     panels = []
     for ax, trajectory, title in zip(axes.flat, trajectories, titles, strict=False):
         ax.set_title(title, fontsize=10.5, color=INK, loc="left")
-        panels.append((CartPoleDrawing(ax, trajectory.pole_half_length, show_target), trajectory,
+        panels.append((CartPoleDrawing(ax, trajectory.pole_half_length, show_target, pole_can_hang), trajectory,
                        held_pushes(trajectory.push), np.cumsum(trajectory.reward)))
     for ax in axes.flat[len(trajectories):]:
         ax.axis("off")
