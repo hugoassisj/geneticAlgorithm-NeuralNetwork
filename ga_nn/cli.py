@@ -99,7 +99,7 @@ def command_train(args: argparse.Namespace) -> int:
     print(f"\nAfter {result.generations} generations ({result.episodes_simulated:,} episodes, {result.seconds:.1f}s): "
           f"validation {result.validation_score:.1f}, test {test_score:.1f} over {args.test_episodes} unseen "
           f"episodes -> {verdict} (threshold {task.solved_score:.0f} of {task.max_steps}).")
-    output = args.output or Path("models") / f"{task.name}.npz"
+    output = args.output or Path(f"{task.name}.npz")
     save_controller(output, Controller(task, result.network, result.genome))
     print(f"Saved the controller to {output}")
     if args.plot:
@@ -254,7 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
     train_parser.add_argument("--crossover", choices=CROSSOVERS, default="neuron",
                               help="neuron: swap whole neurons; gene: swap single weights; none: mutation only")
     train_parser.add_argument("--seed", type=int, help="random seed for a reproducible run")
-    train_parser.add_argument("--output", type=Path, help="default: models/<task>.npz")
+    train_parser.add_argument("--output", type=Path, help="default: <task>.npz in the current directory")
     train_parser.add_argument("--plot", type=Path, help="save a fitness-per-generation plot")
     train_parser.add_argument("--quiet", action="store_true")
     train_parser.set_defaults(run=command_train)
