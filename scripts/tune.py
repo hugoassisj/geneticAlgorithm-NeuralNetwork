@@ -84,16 +84,44 @@ def validation_score(job: tuple[int, TrainConfig]) -> dict:
             "generations_to_solve": result.generations_to_solve, "seconds": round(result.seconds, 1)}
 
 
-def evaluate(configs: list[TrainConfig], indices: list[int], seeds: list[int], workers: int | None) -> list[dict]:
-    jobs = [(index, replace(configs[index], seed=seed)) for seed in seeds for index in indices]
-    runs = []
+def resume(path: Path, configs: list[dict], environment_now: dict) -> tuple[dict, dict[tuple[int, int], dict]]:
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"configs": configs, "environment": environment_now}) + "\n")
+        return environment_now, {}
+    header, *lines = path.read_text().splitlines()
+    started = json.loads(header)
+    if started["configs"] != configs or started["environment"]["code_version"] != environment_now["code_version"]:
+        raise SystemExit(f"{path} holds runs of other configurations or another code version; delete it to start over")
+    done = {}
+    for line in lines:
+        try:
+            run = json.loads(line)
+        except json.JSONDecodeError:
+            break
+        done[run["config"], run["seed"]] = run
+    print(f"resuming from {path.relative_to(ROOT)}: {len(done)} runs already done", flush=True)
+    return started["environment"], done
+
+
+def evaluate(configs: list[TrainConfig], indices: list[int], seeds: list[int], workers: int | None,
+             journal: Path, done: dict[tuple[int, int], dict]) -> list[dict]:
+    wanted = [(index, seed) for seed in seeds for index in indices]
+    runs = [done[key] for key in wanted if key in done]
+    jobs = [(index, replace(configs[index], seed=seed)) for index, seed in wanted if (index, seed) not in done]
     with ProcessPoolExecutor(max_workers=workers) as executor:
         for future in as_completed([executor.submit(validation_score, job) for job in jobs]):
             run = future.result()
             runs.append(run)
+            with journal.open("a") as file:
+                file.write(json.dumps(run) + "\n")
             print(f"  config {run['config']:2d} seed {run['seed']}: validation {run['validation_score']:7.1f} "
                   f"({run['seconds']:.0f} s)", flush=True)
     return sorted(runs, key=lambda run: (run["config"], run["seed"]))
+
+
+def journal_path(task: str, variant: str) -> Path:
+    return record_path(task, variant).with_suffix(".partial.jsonl")
 
 
 def mean_scores(runs: list[dict]) -> dict[int, float]:
@@ -105,7 +133,6 @@ def mean_scores(runs: list[dict]) -> dict[int, float]:
 
 def tune(task: str, variant: str, candidates: int, transfer_from: list[str], screening_seeds: list[int],
          confirmation_seeds: list[int], finalists: int, workers: int | None) -> dict:
-    environment_at_start = environment()
     method, _, crossover = variant.partition(":")
     budget = initial_config(task, "neuron").episode_budget
     if method == "random-search":
@@ -116,12 +143,15 @@ def tune(task: str, variant: str, candidates: int, transfer_from: list[str], scr
         rng = np.random.default_rng(list(TASKS).index(task))
         configs = [baseline, *(transferred_config(task, budget, source, variant) for source in transfer_from)]
         configs += [sampled_config(task, budget, crossover, rng) for _ in range(candidates)]
+    journal = journal_path(task, variant)
+    environment_at_start, done = resume(journal, json.loads(json.dumps([config_as_dict(c) for c in configs])),
+                                        environment())
     print(f"{task}: budget {baseline.episode_budget:,} training episodes per run, {len(configs)} configurations",
           flush=True)
-    screening = evaluate(configs, list(range(len(configs))), screening_seeds, workers)
+    screening = evaluate(configs, list(range(len(configs))), screening_seeds, workers, journal, done)
     ranked = sorted((item for item in mean_scores(screening).items() if item[0] != 0), key=lambda item: -item[1])
     shortlist = [0, *sorted(index for index, _ in ranked[:finalists])]
-    confirmation = evaluate(configs, shortlist, confirmation_seeds, workers)
+    confirmation = evaluate(configs, shortlist, confirmation_seeds, workers, journal, done)
     final = mean_scores([run for run in screening + confirmation if run["config"] in shortlist])
     winner = max((index for index in shortlist if index != 0), key=lambda index: final[index])
     if final[0] >= final[winner]:
@@ -168,6 +198,7 @@ def main() -> None:
         output = record_path(task, args.variant)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(report, indent=1))
+        journal_path(task, args.variant).unlink()
         print(f"wrote {output.relative_to(ROOT)}\n")
 
 
