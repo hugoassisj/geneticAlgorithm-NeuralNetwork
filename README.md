@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/python-3.10%E2%80%933.13-3776ab?logo=python&logoColor=white" alt="Python 3.10–3.13">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT license"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/badge/lint-ruff-d7ff64?logo=ruff&logoColor=black" alt="linted with Ruff"></a>
-  <a href="article/main.pdf"><img src="https://img.shields.io/badge/paper-PDF-257de0" alt="paper (PDF)"></a>
+  <a href="article/neuroevolution-cartpole.pdf"><img src="https://img.shields.io/badge/paper-PDF-257de0" alt="paper (PDF)"></a>
   <a href="docs/PREREGISTRATION.md" title="The crossover hypothesis was committed before the runs that tested it"><img src="https://img.shields.io/badge/preregistration-crossover%20test-8c8c8c" alt="preregistration of the crossover test"></a>
 </p>
 
@@ -20,7 +20,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#reproducing-the-study">Reproducing the study</a> ·
-  <a href="article/main.pdf">Paper (PDF)</a>
+  <a href="article/neuroevolution-cartpole.pdf">Paper (PDF)</a>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 The GA is compared with ablations of itself, with random search at the same budget and with classical
 controllers designed from the physics. Each learning method was run 30 times per task, and every score
 comes from test episodes that played no part in training or in choosing any setting. The study is
-written up as a six-page paper, [article/main.pdf](article/main.pdf), with its LaTeX source in
+written up as a six-page paper, [article/neuroevolution-cartpole.pdf](article/neuroevolution-cartpole.pdf), with its LaTeX source in
 [article/](article); [docs/PAPER.md](docs/PAPER.md) is the full report, with every table, the tuning
 study and the threats to validity.
 
@@ -159,4 +159,4 @@ docs/         the full report, the preregistration and the figures
 ## License and citation
 
 MIT, see [LICENSE](LICENSE). To cite this work, see [CITATION.cff](CITATION.cff). Version 2.0 is a
-rewrite of the 2020 original; [CHANGELOG.md](CHANGELOG.md) lists what was wrong in 1.0.
+rewrite of the 2020 original.
