@@ -347,6 +347,7 @@ Methods are compared run by run on shared seeds:
 | E6 | tuning study | `setpoint`, `swingup`, `swingup-setpoint` | all four | from 1000 | 3–10 per configuration | `results/tuning/` |
 | E7 | crossover control | `swingup` | `ga:headless` | 100–129 | 30 | `results/headless/` |
 | E8 | random networks | all four | networks drawn from the initialization distribution | — | 100 000 on `balance`, 10 000 on the others | `results/difficulty.json` |
+| E9 | shared settings | `swingup-setpoint` | `ga:none` with the settings of the crossover variants | 100–129 | 30 | `results/shared-settings/` |
 
 **History of the study.** An exploratory benchmark came first: 10 runs per method on run seeds 100–109
 (20 on `balance`, and `swingup-setpoint` with `ga:neuron` only), with the initial settings and a
@@ -356,7 +357,7 @@ on fresh run seeds (E2). It also showed that stopping at the threshold returns n
 it: on `setpoint`, all 30 GA runs stopped early, their median test score was 848–853 against a threshold
 of 850, and 15 of the 30 fell below it on the test episodes. Runs now spend their whole budget (Section
 2.7), and the settings were tuned (E6) before E1, E3, E4 and E5 were run. E2 had been completed under
-the earlier protocol and is reported as preregistered. Commit `82beb05` reproduces the exploratory and
+the earlier protocol and is reported as preregistered. Commit `75c1b26` reproduces the exploratory and
 confirmatory records exactly.
 
 ## 4. Results
@@ -467,9 +468,21 @@ each other. Neuron crossover scored 3.9 points [1.0, 6.7] more than mutation alo
 adjusted p = 0.038); the differences between neuron and gene crossover (+1.9 [−1.8, +5.9]) and between
 gene crossover and mutation alone (+2.0 [−1.7, +5.4]) are not significant (adjusted p = 0.62). Mutation
 alone ran here with the `swingup` settings that its own tuning selected (Section 2.8), so this
-comparison is between variants at their own settings. On each of the three tasks, neuron crossover had a
-higher mean score than gene crossover (+1.1, +23.6 and +1.9 points), but no difference was significant
-in the main benchmark.
+comparison is between variants at their own settings.
+
+**Shared settings (E9).** To separate the variant from its settings, `ga:none` was trained again on the
+same run seeds with the settings of the two crossover variants. It solved 30 of 30 runs, with a median
+test score of 862.7 [857.5, 866.4] and an IQM of 861.9. Neuron crossover scored 6.2 points [1.9, 10.7]
+more ($A_{12}$ = 0.72) and gene crossover 4.3 points [0.4, 8.5] more. The lead of neuron crossover did
+not shrink when mutation alone used the same settings, and it stays below 1 % of the score. It is not
+significant once E9 is counted: adjusted over all ten pairs of the five methods on the task, as for E7,
+neuron crossover against mutation alone has p = 0.067 with either settings, and gene crossover against
+E9 has p = 0.21. The two runs of mutation alone do not differ detectably (+2.3 [−1.9, +6.6] for its own
+settings, adjusted p = 0.90). Both comparisons use the same `ga:neuron` runs, so E9 is not an
+independent confirmation.
+
+On each of the three tasks, neuron crossover had a higher mean score than gene crossover (+1.1, +23.6
+and +1.9 points), but no difference was significant in the main benchmark.
 
 **Crossover control (E7).** Crossing with random genomes did far worse than crossing with the other
 parent. `ga:headless` solved 14 of 30 runs on `swingup`, with a median test score of 309.5 [289.9, 404.4].
@@ -565,7 +578,7 @@ single scores for the classical controllers.*
 
 Networks trained without perturbations lose much of their score under conditions they never saw. Sensor
 noise is the most damaging perturbation for `ga:neuron` on three of the four tasks (on `swingup`,
-randomized physics costs it more) and for `ga:gene` and `ga:mutation` on all four. On `setpoint`, the
+randomized physics costs it more) and for `ga:gene` and `ga:none` on all four. On `setpoint`, the
 networks of every GA variant end their episodes after a median of 19 to 21 steps (0.4 s). They act with
 very high gain: with the cart at rest on its target, the noise alone drives a network's force to within
 5 % of the ±10 N limit in 73 to 83 % of the steps (median over the runs of each variant). The force of a
@@ -668,13 +681,14 @@ networks first.
 ## 6. Threats to validity
 
 - **Equal tuning effort, not equal optimality.** Each GA variant chose its settings from the same
-  candidates, and random search from all its own, so no method runs with settings chosen for another. A
-  candidate list drawn once can still suit one variant better than another. The preregistered test (E2)
-  ran every GA variant with the same initial, untuned settings and is independent evidence on crossover.
+  candidates, and random search from all its own, so in E1 no method runs with settings chosen for
+  another. A candidate list drawn once can still suit one variant better than another. The preregistered
+  test (E2) ran every GA variant with the same initial, untuned settings and is independent evidence on
+  crossover.
 - **Reuse of the validation episodes.** They chose the settings of every method and the returned network
   of every run, so validation scores are optimistic. Every conclusion rests on the test episodes, which
   no decision within a run used. All experiments share these 100 test episodes, and the choice of
-  `swingup` for E7 followed the test results of E1.
+  `swingup` for E7 and of `swingup-setpoint` for E9 followed the test results of E1.
 - **A modest tuning effort.** The GA search covered 13 to 17 configurations per task, and only 3 for
   `swingup-setpoint`. Better settings surely exist for every method, the classical controllers included.
   The comparison is between methods given a similar search effort on the same episodes, not between
@@ -687,35 +701,43 @@ networks first.
 - **Simulation only.** The model has no friction, an ideal actuator and complete observations. The
   agreement with MuJoCo validates the integration of the equations, not the equations against a physical
   cart-pole.
-- **One kind of machine.** Every run used the platform and versions of Section 7, on which runs repeat
-  exactly from machine to machine. On other processors or library versions, rounding differences can
-  change individual runs through the chaotic dynamics, though they should not change the distributions.
+- **One kind of machine.** Every reported result comes from the platform and versions of Section 7,
+  on which runs repeat exactly from machine to machine. On other processors or library versions, rounding
+  differences can change individual runs through the chaotic dynamics. Runs 100–115 of E9 were repeated on a 10-core ARM64
+  PC with 16 GB of RAM and the same Python, NumPy and Gymnasium versions: none gave the same score, and
+  their best-fitness histories parted after 464 to 4864 generations. Fifteen solved the task on both
+  machines, with test scores at most 26 points apart; run 101 scored 848.4 on the cloud machine and 601.1,
+  below the threshold, on the ARM64 PC. Success counts could therefore differ slightly on other hardware.
+  These repeats were stopped after 16 of 30 runs, enter no result and are not in the repository.
 
 ## 7. Reproducibility
 
 Everything in this paper can be regenerated from the repository. Each benchmark record in `results/`
 holds every run's settings, fitness history, validation score and test score, and every network it
 trained is saved next to it; the tuning records hold each run's settings and validation score. The
-records of E1, E5 and the tuning study also hold the commit, the platform and the versions of Python,
+records of E1, E5, E9 and the tuning study also hold the commit, the platform and the versions of Python,
 NumPy, Gymnasium and MuJoCo; the exploratory and confirmatory records hold only the runs; commit
-`82beb05` reproduces them (Section 3). `scripts/run_experiments.sh` reruns the classical tuning, the
-tuning study, experiments E1, E3, E4 and E5 and the behavior analysis of Section 4;
+`75c1b26` reproduces them (Section 3). `scripts/run_experiments.sh` reruns the classical tuning, the
+tuning study, experiments E1, E3, E4, E5, E7 and E9 and the behavior analysis of Section 4;
 `scripts/make_figures.py` and `scripts/make_diagram.py` redraw the figures from the records. The tuning
 study starts from settings fixed in `scripts/tune.py`, not from the current recipes, so it does not
 depend on its own outcome.
 
 All randomness comes from integer seeds, so a run repeats exactly on the same platform. Single runs of
 each record were repeated at the commit they were made with and gave identical scores: the exploratory
-and confirmatory runs at `82beb05` (which also predates the protocol change of Section 3), and the
+and confirmatory runs at `75c1b26` (which also predates the protocol change of Section 3), and the
 `setpoint` and `swingup` tuning runs at their recorded commits. Records made on different commits are
 combined only where the training code of the variants they hold did not change between those commits.
 Some runs of `ga:none` on `swingup-setpoint` had been started with the settings of the crossover
 variants before its own tuning finished; when that tuning selected other settings, they were discarded
-and rerun. Runs 110–129 of `ga:neuron` on `swingup-setpoint` were run on three different machines, and
-runs 118–120 and 127–129 of random search on two; scores and networks were identical.
+and rerun. E9 reproduces the ten of them that had finished, 100–109, exactly. The commit metadata was
+rewritten after the runs, without changing any file; `results/commit-map.txt` gives the current hash of
+every commit recorded in `results/`. Runs 110–129 of `ga:neuron` on `swingup-setpoint` were run on three
+different machines, and runs 118–120 and 127–129 of random search on two; scores and networks were identical.
 
-The study ran on 41 cloud machines of one kind (4-core x86-64 Linux, Python 3.13, NumPy 2.5, Gymnasium
-1.4) in about 130 CPU hours. One run takes from a few seconds (`balance`) to about 20 minutes
+The study ran on cloud machines of one kind (4-core x86-64 Linux, Python 3.13, NumPy 2.5, Gymnasium
+1.4) in about 140 CPU hours, including the exploratory and preregistered runs. One run takes from a few
+seconds (`balance`) to about 20 minutes
 (`swingup-setpoint`, up to 37 minutes in the tuning study) on one core. Experiments were split across
 machines by method or by range of run seeds and combined with `python -m ga_nn merge`, which keeps the
 commit and versions of every part. Some machines had MuJoCo 4.1 and some 4.2; networks scored under 4.2

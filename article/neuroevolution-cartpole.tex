@@ -266,14 +266,13 @@ The main benchmark (E1) runs \gan, \gag, \gam, and \rs{} 30 times on each task, 
 exploratory benchmark, with the untuned settings and a protocol that stopped each run once its network reached
 the threshold on validation, suggested that neuron crossover beats weight crossover on \task{swingup}. Two
 hypotheses, a difference in mean score (predicted to favor \gan) and more solved runs for \gan, were committed to
-the repository (commit 59b6176)~\cite{nosek2018preregistration} before 20 fresh runs per variant tested them (E2, run
+the repository (commit 81c22e3)~\cite{nosek2018preregistration} before 20 fresh runs per variant tested them (E2, run
 seeds 200--219) with the same untuned settings ($h = 16$, $P = 200$, $E = 3$, $k = 3$, $p_m = 0.1$, $\sigma =
 0.2$) and stopping protocol. E3 scores the classical controllers, which are deterministic. E4 scores
 the controllers of E1, E3, and E5 under each perturbation and under all three together; E5 trains \gan{} 30 times per
 task with the E1 settings, training and validating under all three; E6 is the tuning study. E7 runs \gah{} 30 times on \task{swingup}, the task on which the variants
 differed, on the run seeds of E1. Finally, 100\,000 networks drawn from the initialization distribution are
-scored on the test episodes of \task{balance}, and 10\,000 on those of each other task. The study took about 130
-CPU hours.
+scored on the test episodes of \task{balance}, and 10\,000 on those of each other task.
 
 \section{Results}
 
@@ -367,7 +366,8 @@ runs that \gag{} did not, against none the other way (McNemar $p = 0.023$), but 
 in the 27 runs both solved, not to the three failures. Crossover added failed runs and cost the typical run less
 than a point. On
 \task{swingup-setpoint} all variants solved every run, with IQMs within 0.6\% of each other; \gan{} scored
-3.9\ci{1.0}{6.7} more than \gam{} ($p = 0.038$), but \gam{} ran there with $h = 32$, $P = 200$, and $E = 4$.
+3.9\ci{1.0}{6.7} more than \gam{} ($p = 0.038$). Rerun after E1 with the
+settings of \gan, \gam{} scored 6.2\ci{1.9}{10.7} less than \gan{} (both $p = 0.067$ over ten pairs).
 
 The headless-chicken control (E7) did far worse than either crossover. \gah{} solved 14 of 30 runs on
 \task{swingup}, with a median of 309.5; \gan{} scored 81.3\ci{47.7}{112.2} points more ($A_{12} = 0.94$) and
@@ -464,8 +464,9 @@ noise of 5\% (0.6$^\circ$ in angle). A study that reported nominal scores only w
 \textit{Limitations.} Each method was tuned with a similar, modest effort on the same validation episodes, so the
 comparison is between methods given that effort, not between their best versions. The classical designs have no
 state estimator or prediction horizon, and model predictive control would likely score higher. The rewards and
-thresholds of the new tasks are our own. We used one architecture and one plant; the headless-chicken control and
-perturbed training were run for one variant only. Everything runs in simulation without friction or actuator dynamics.
+thresholds of the new tasks are our own. We used one architecture and one plant, and
+ran the headless-chicken control and perturbed training for one variant. On another processor, one of 16 solved
+\gam{} runs failed. The simulation has no friction or actuator dynamics.
 
 \section{Conclusion}
 

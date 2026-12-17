@@ -33,6 +33,11 @@ done
 benchmark --task swingup --runs 30 --first-seed 100 --variants ga:headless \
     --output results/headless/swingup.json --save-models results/headless/models
 
+benchmark --task swingup-setpoint --runs 30 --first-seed 100 --variants ga:none \
+    --hidden 16 --population 50 --episodes 2 --generations 8000 \
+    --tournament 8 --mutation-rate 0.075 --mutation-sigma 0.597 \
+    --output results/shared-settings/swingup-setpoint.json --save-models results/shared-settings/models
+
 python scripts/evaluate_robustness.py
 python scripts/analyze_behavior.py
 python scripts/analyze_difficulty.py

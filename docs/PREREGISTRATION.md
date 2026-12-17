@@ -60,4 +60,5 @@ python -m ga_nn benchmark --task swingup --runs 20 --first-seed 200 \
 *Note added on 2026-12-17, after the experiment. The text above is unchanged since it was committed. The
 files it names were later moved: `results/swingup.json` is now `results/exploratory/swingup.json` and
 `results/confirmatory_swingup.json` is now `results/confirmatory/swingup.json`. The outcome is reported
-in Section 4.3 of [PAPER.md](PAPER.md).*
+in Section 4.3 of [PAPER.md](PAPER.md). The commit metadata was later rewritten without changing any file:
+commit `fc2b01a` is now `bbaecd1`, and this plan was committed as `59b6176`, now `81c22e3`.*

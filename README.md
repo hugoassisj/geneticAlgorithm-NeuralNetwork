@@ -137,11 +137,14 @@ python -m ga_nn train --task swingup --stop-when-solved --plot fitness.png
 ## Reproducing the study
 
 `scripts/run_experiments.sh` reruns the tuning study, the main experiments and the robustness study, up
-to the figures, in about 130 CPU hours. The exploratory and preregistered runs used earlier settings and
-are reproduced at commit `82beb05`. Each benchmark can be split across machines by method or by seed
-range (`--variants`, `--first-seed`, `--runs`), and `python -m ga_nn merge` combines the parts. An
-interrupted benchmark or tuning run picks up where it stopped. `python -m ga_nn summarize
-results/main/*.json` prints the full statistics behind the table above.
+to the figures. This took about 130 CPU hours on the 4-core x86-64 cloud machines of the study. On a
+10-core ARM64 PC with 16 GB of RAM it would take roughly 100, or about 13 hours with eight runs at a
+time, extrapolated from one task. The exploratory and
+preregistered runs used earlier settings and are reproduced at commit `75c1b26`. Each benchmark can be
+split across machines by method or by seed range (`--variants`, `--first-seed`, `--runs`), and
+`python -m ga_nn merge` combines the parts. An interrupted benchmark or tuning run picks up where it
+stopped. `python -m ga_nn summarize results/main/*.json` prints the full statistics behind the table
+above.
 
 ## Repository layout
 
