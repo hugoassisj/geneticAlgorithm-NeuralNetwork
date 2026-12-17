@@ -1,0 +1,184 @@
+{
+ "balance": {
+  "grid": {
+   "position_scale": [
+    2.4,
+    1.0,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+   ],
+   "angle_scale": [
+    0.20943951023931953,
+    0.41887902047863906,
+    0.10471975511965977,
+    0.05235987755982988
+   ],
+   "position_error_limit": [
+    Infinity,
+    1.0,
+    0.5,
+    0.25
+   ]
+  },
+  "candidates": 96,
+  "selected": {
+   "position_scale": 2.4,
+   "angle_scale": 0.41887902047863906,
+   "position_error_limit": Infinity,
+   "acceleration_limit": 9.09090909090909,
+   "energy_gain": 10.0,
+   "centering_frequency": 1.0,
+   "capture_angle": 0.20943951023931953
+  },
+  "validation_score": 492.34
+ },
+ "setpoint": {
+  "grid": {
+   "position_scale": [
+    2.4,
+    1.0,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+   ],
+   "angle_scale": [
+    0.20943951023931953,
+    0.41887902047863906,
+    0.10471975511965977,
+    0.05235987755982988
+   ],
+   "position_error_limit": [
+    Infinity,
+    1.0,
+    0.5,
+    0.25
+   ]
+  },
+  "candidates": 96,
+  "selected": {
+   "position_scale": 1.0,
+   "angle_scale": 0.20943951023931953,
+   "position_error_limit": 1.0,
+   "acceleration_limit": 9.09090909090909,
+   "energy_gain": 10.0,
+   "centering_frequency": 1.0,
+   "capture_angle": 0.20943951023931953
+  },
+  "validation_score": 731.4
+ },
+ "swingup": {
+  "grid": {
+   "position_scale": [
+    1.0,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+   ],
+   "angle_scale": [
+    0.41887902047863906,
+    0.20943951023931953,
+    0.10471975511965977
+   ],
+   "position_error_limit": [
+    Infinity,
+    1.0,
+    0.5
+   ],
+   "acceleration_limit": [
+    9.09090909090909,
+    4.545454545454545
+   ],
+   "energy_gain": [
+    1.0,
+    3.0,
+    10.0,
+    30.0,
+    100.0,
+    300.0
+   ],
+   "centering_frequency": [
+    0.5,
+    1.0,
+    2.0
+   ],
+   "capture_angle": [
+    0.20943951023931956,
+    0.5235987755982988,
+    0.7853981633974483,
+    1.0471975511965976,
+    1.5707963267948966
+   ]
+  },
+  "candidates": 8100,
+  "selected": {
+   "position_scale": 1.0,
+   "angle_scale": 0.20943951023931953,
+   "position_error_limit": 1.0,
+   "acceleration_limit": 9.09090909090909,
+   "energy_gain": 1.0,
+   "centering_frequency": 2.0,
+   "capture_angle": 0.7853981633974483
+  },
+  "validation_score": 280.39
+ },
+ "swingup-setpoint": {
+  "grid": {
+   "position_scale": [
+    1.0,
+    0.5,
+    0.25,
+    0.125,
+    0.0625
+   ],
+   "angle_scale": [
+    0.41887902047863906,
+    0.20943951023931953,
+    0.10471975511965977
+   ],
+   "position_error_limit": [
+    Infinity,
+    1.0,
+    0.5
+   ],
+   "acceleration_limit": [
+    9.09090909090909,
+    4.545454545454545
+   ],
+   "energy_gain": [
+    1.0,
+    3.0,
+    10.0,
+    30.0,
+    100.0,
+    300.0
+   ],
+   "centering_frequency": [
+    0.5,
+    1.0,
+    2.0
+   ],
+   "capture_angle": [
+    0.20943951023931956,
+    0.5235987755982988,
+    0.7853981633974483,
+    1.0471975511965976,
+    1.5707963267948966
+   ]
+  },
+  "candidates": 8100,
+  "selected": {
+   "position_scale": 1.0,
+   "angle_scale": 0.41887902047863906,
+   "position_error_limit": Infinity,
+   "acceleration_limit": 9.09090909090909,
+   "energy_gain": 1.0,
+   "centering_frequency": 2.0,
+   "capture_angle": 0.5235987755982988
+  },
+  "validation_score": 552.62
+ }
+}

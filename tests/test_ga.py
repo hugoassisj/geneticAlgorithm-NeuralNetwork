@@ -187,6 +187,20 @@ def test_mutation_only_children_are_mutated_copies_of_one_parent():
     assert all(len(set(child)) == 1 for child in new)
 
 
+def test_headless_crossover_mixes_whole_neurons_of_one_parent_with_a_random_genome():
+    rng = np.random.default_rng(0)
+    groups = np.repeat(np.arange(10), 5)
+    population = np.repeat(np.arange(1.0, 7.0)[:, None], 50, axis=1)
+    config = GAConfig(population_size=6, elite_count=0, crossover="headless", crossover_rate=1.0, mutation_rate=0.0)
+    new = next_generation(population, np.arange(6.0), config, rng, groups, lambda r: -r.random(50))
+    for child in new:
+        per_group = child.reshape(10, 5)
+        from_parent = (per_group > 0).all(axis=1)
+        assert np.all(from_parent | (per_group < 0).all(axis=1))
+        assert len(set(child[child > 0])) == 1
+        assert 0 < from_parent.sum() < 10
+
+
 def test_random_search_keeps_elites_and_draws_fresh_genomes():
     from ga_nn.ga import RandomSearch
 

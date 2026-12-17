@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 benchmark() { python -m ga_nn benchmark "$@"; }
 
 python scripts/tune_classical.py
+python scripts/tune_classical.py --perturbed
 python scripts/tune.py setpoint
 python scripts/tune.py swingup --candidates 12 --finalists 3 --confirmation-runs 5
 python scripts/tune.py swingup-setpoint --candidates 0 --transfer-from setpoint swingup \
@@ -29,7 +30,11 @@ for task in balance setpoint swingup swingup-setpoint; do
         --output "results/perturbed-training/$task.json" --save-models results/perturbed-training/models
 done
 
+benchmark --task swingup --runs 30 --first-seed 100 --variants ga:headless \
+    --output results/headless/swingup.json --save-models results/headless/models
+
 python scripts/evaluate_robustness.py
 python scripts/analyze_behavior.py
+python scripts/analyze_difficulty.py
 python scripts/make_diagram.py
 python scripts/make_figures.py

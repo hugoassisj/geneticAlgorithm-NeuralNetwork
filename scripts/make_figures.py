@@ -1,7 +1,6 @@
 import argparse
 import json
 import shutil
-import textwrap
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -14,13 +13,14 @@ from ga_nn.benchmark import markdown_table, model_filename
 from ga_nn.model import load_controller
 from ga_nn.mujoco_replay import MuJoCoCartPole
 from ga_nn.physics import Physics
-from ga_nn.render import save_animation, save_animation_grid
+from ga_nn.render import canvas_of, save_animation, save_animation_grid
 from ga_nn.simulate import Evaluator
 from ga_nn.tasks import TASKS, evaluation_seeds
 from ga_nn.train import TrainingRun
 
 ROOT = Path(__file__).resolve().parents[1]
 FIGURES = ROOT / "docs" / "figures"
+ARTICLE_FIGURES = ROOT / "article" / "figures"
 RESULTS = ROOT / "results"
 MAIN = RESULTS / "main"
 PERTURBED_TRAINING = RESULTS / "perturbed-training"
@@ -43,17 +43,33 @@ TICK_LABELS = {
     "ga:none": "mutation\nonly",
     "random-search": "random\nsearch",
 }
+ARTICLE_NAMES = {"ga:neuron": "GA-N", "ga:gene": "GA-G", "ga:none": "GA-M", "random-search": "RS"}
+ARTICLE_DASHES = {"ga:neuron": "-", "ga:gene": (0, (5, 1.5)), "ga:none": (0, (1, 1)), "random-search": "-"}
+ARTICLE_STYLE = {
+    "font.family": "serif",
+    "font.serif": ["STIXGeneral"],
+    "mathtext.fontset": "stix",
+    "font.size": 8,
+    "axes.titlesize": 8,
+    "xtick.labelsize": 7.5,
+    "ytick.labelsize": 7.5,
+    "legend.fontsize": 7.5,
+    "axes.linewidth": 0.6,
+    "grid.linewidth": 0.5,
+    "pdf.fonttype": 42,
+}
+ARTICLE_TEXT_WIDTH = 7.16
 TASK_ORDER = ["balance", "setpoint", "swingup", "swingup-setpoint"]
 SHOWCASE_VARIANT = "ga:neuron"
 FIRST_TEST_SEED = evaluation_seeds("test", 1)[0]
 NOMINAL = Physics()
 
 plt.rcParams.update({
-    "font.size": 10,
+    "font.size": 12,
     "axes.edgecolor": SECONDARY_INK,
     "axes.labelcolor": INK,
     "axes.titlecolor": INK,
-    "axes.titlesize": 11,
+    "axes.titlesize": 13,
     "axes.spines.top": False,
     "axes.spines.right": False,
     "axes.grid": True,
@@ -71,16 +87,11 @@ def wrote(path: Path, detail: str = "") -> None:
     print(f"wrote {path.relative_to(ROOT)}{detail}")
 
 
-def save(fig, name: str) -> None:
-    FIGURES.mkdir(parents=True, exist_ok=True)
-    fig.savefig(FIGURES / name)
+def save(fig, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path)
     plt.close(fig)
-    wrote(FIGURES / name)
-
-
-def caption(fig, text: str, y: float) -> None:
-    characters_per_line = int(fig.get_figwidth() * 15)
-    fig.text(0.0, y, textwrap.fill(text, characters_per_line), color=SECONDARY_INK, fontsize=8.5, va="top")
+    wrote(path)
 
 
 def angle_errors_against_mujoco(integrator: str, start, forces) -> np.ndarray:
@@ -123,13 +134,11 @@ def figure_physics() -> None:
             values = np.maximum(curves[name], 1e-12)
             ax.plot(time, values, color=colors[name], linewidth=2)
             ax.annotate(label, (time[-1], values[-1]), xytext=(6, 0), textcoords="offset points",
-                        color=INK, va="center", fontsize=9)
+                        color=INK, va="center", fontsize=11)
         ax.set(yscale="log", xlim=(0, time[-1]), ylim=ylim, xlabel="time (s)", ylabel=ylabel)
         ax.set_title(title, loc="left")
     fig.subplots_adjust(wspace=0.55)
-    caption(fig, "Identical bodies (1 kg cart, 0.1 kg uniform 1 m pole, no friction) and 0.02 s control steps. "
-            "MuJoCo integrates with RK4 at 0.0005 s. Explicit Euler is Gymnasium CartPole-v1's integrator.", -0.04)
-    save(fig, "physics_validation.png")
+    save(fig, FIGURES / "physics_validation.png")
 
 
 def load_results(directory: Path = MAIN) -> dict:
@@ -144,22 +153,29 @@ def runs_of(results: dict, task: str, variant: str) -> list[dict]:
     return [run for run in results[task]["runs"] if run["variant"] == variant]
 
 
-def small_multiples(results: dict, height: float, skip: tuple[str, ...] = ()):
+def small_multiples(results: dict, height: float, skip: tuple[str, ...] = (), columns: int | None = None,
+                    width: float = 3.6):
     tasks = [task for task in TASK_ORDER if task in results and task not in skip]
-    fig, axes = plt.subplots(1, len(tasks), figsize=(3.6 * len(tasks), height), squeeze=False)
-    return fig, list(zip(axes[0], tasks, strict=True))
+    columns = columns or len(tasks)
+    rows = -(-len(tasks) // columns)
+    fig, axes = plt.subplots(rows, columns, figsize=(width * columns, height * rows), squeeze=False)
+    return fig, list(zip(axes.flat, tasks, strict=False))
 
 
 def draw_solved_line(ax, task: str) -> None:
-    ax.axhline(TASKS[task].solved_score, color=SECONDARY_INK, linestyle=(0, (4, 3)), linewidth=1)
+    ax.axhline(TASKS[task].solved_score, color=SECONDARY_INK, linestyle=(0, (4, 3)),
+               linewidth=1.25 * plt.rcParams["axes.linewidth"])
     ax.set_ylim(0, TASKS[task].max_steps * 1.02)
     ax.set_title(task, loc="left")
 
 
-def figure_fitness(results: dict) -> None:
-    fig, panels = small_multiples(results, 3.5, skip=("balance",))
+def figure_fitness(results: dict, path: Path = FIGURES / "fitness_curves.png", width: float = 3.6,
+                   height: float = 3.5, names: dict | None = None, line_width: float = 2,
+                   dashes: dict | None = None) -> None:
+    fig, panels = small_multiples(results, height, skip=("balance",), width=width)
     for ax, task in panels:
         for variant, (color, label) in VARIANTS.items():
+            label = (names or {}).get(variant, label)
             histories = [run["best_history"] for run in runs_of(results, task, variant)]
             if histories:
                 settings = results[task]["variants"][variant]
@@ -168,21 +184,16 @@ def figure_fitness(results: dict) -> None:
                 q1, median, q3 = np.percentile(np.array(histories), [25, 50, 75], axis=0)
                 layer = 1 if variant == "random-search" else 2
                 ax.fill_between(episodes, q1, q3, color=color, alpha=0.15, linewidth=0, zorder=layer)
-                ax.plot(episodes, median, color=color, linewidth=2, label=label, zorder=layer)
+                ax.plot(episodes, median, color=color, linewidth=line_width, label=label, zorder=layer,
+                        linestyle=(dashes or {}).get(variant, "-"))
         draw_solved_line(ax, task)
         ax.set_xlim(0, None)
         ax.set_xlabel("training episodes (thousands)")
     panels[0][0].set_ylabel("best training fitness")
     handles, labels = max((ax.get_legend_handles_labels() for ax, _ in panels), key=lambda pair: len(pair[0]))
-    fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.1))
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), bbox_to_anchor=(0.5, 0.98))
     fig.subplots_adjust(wspace=0.3)
-    caption(fig, "Median (line) and interquartile range (band) over independent runs of each generation's best "
-            "fitness, a mean over that generation's training episodes. With fewer episodes per evaluation the "
-            "best of a population is noisier and higher: random search uses 2 on swingup and the GA 4; mutation "
-            "only uses 4 on swingup-setpoint and the other methods 2. Dashed: "
-            "solved threshold. Not shown: balance, where a network of the first, random generation already "
-            "scores 500 in most runs.", -0.06)
-    save(fig, "fitness_curves.png")
+    save(fig, path)
 
 
 def swarm_offsets(values: np.ndarray, x_diameter: float, y_diameter: float, half_width: float) -> np.ndarray:
@@ -200,13 +211,14 @@ def swarm_offsets(values: np.ndarray, x_diameter: float, y_diameter: float, half
     return offsets
 
 
-def figure_test_scores(results: dict) -> None:
-    marker_points = 5.0
-    fig, panels = small_multiples(results, 3.6)
+def figure_test_scores(results: dict, path: Path = FIGURES / "test_scores.png", columns: int = 2,
+                       width: float = 5.5, height: float = 3.6, marker_points: float = 5.0,
+                       names: dict | None = None) -> None:
+    fig, panels = small_multiples(results, height, columns=columns, width=width)
     for ax, task in panels:
         variants = [variant for variant in VARIANTS if runs_of(results, task, variant)]
         draw_solved_line(ax, task)
-        ax.set_xlim(-0.6, len(variants) - 0.4)
+        ax.set_xlim(-0.55, len(variants) - 0.45)
         box = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
         x_diameter = marker_points / 72 * np.ptp(ax.get_xlim()) / box.width
         y_diameter = marker_points / 72 * np.ptp(ax.get_ylim()) / box.height
@@ -214,19 +226,25 @@ def figure_test_scores(results: dict) -> None:
             scores = np.array([run["test_score"] for run in runs_of(results, task, variant)])
             offsets = swarm_offsets(scores, x_diameter, y_diameter, half_width=0.36)
             ax.scatter(position + offsets, scores, s=marker_points ** 2, color=VARIANTS[variant][0],
-                       edgecolor="white", linewidth=0.6, zorder=3)
-            ax.plot([position - 0.42, position + 0.42], [np.median(scores)] * 2, color=INK, linewidth=1.6, zorder=2)
+                       edgecolor="white", linewidth=0.12 * marker_points, zorder=3)
+            ax.plot([position - 0.42, position + 0.42], [np.median(scores)] * 2, color=INK,
+                    linewidth=0.32 * marker_points, zorder=2)
         solved = [sum(run["solved"] for run in runs_of(results, task, v)) for v in variants]
         totals = [len(runs_of(results, task, v)) for v in variants]
-        ax.set_xticks(range(len(variants)), [f"{TICK_LABELS[v]}\n{n}/{total}"
-                                             for v, n, total in zip(variants, solved, totals, strict=True)], fontsize=8)
+        counts = [f"{n}/{total}" for n, total in zip(solved, totals, strict=True)]
+        if names:
+            ax.set_xticks(range(len(variants)), [names[v] for v in variants], fontsize=6.8)
+            for position, count in enumerate(counts):
+                ax.text(position, 0.04 * TASKS[task].max_steps, count, ha="center", va="bottom",
+                        fontsize=6.8, color=SECONDARY_INK)
+        else:
+            labels = [f"{TICK_LABELS[v]}\n{count}" for v, count in zip(variants, counts, strict=True)]
+            ax.set_xticks(range(len(variants)), labels, fontsize="small")
         ax.grid(axis="x", visible=False)
-    panels[0][0].set_ylabel("mean return, 100 test episodes")
-    caption(fig, "One dot per independent run, with the same seeds for every variant; runs with equal scores overlap, "
-            "and the count under each column is the number of runs that solved the task. Black bar: median; dashed: "
-            "solved threshold. The first three columns are GA variants. Test episodes are "
-            "never used for training or model selection.", -0.12)
-    save(fig, "test_scores.png")
+    for ax, _ in panels[::columns]:
+        ax.set_ylabel("mean return, 100 test episodes")
+    fig.subplots_adjust(hspace=0.55, wspace=0.22)
+    save(fig, path)
 
 
 def figure_runtime(results: dict) -> None:
@@ -251,11 +269,7 @@ def figure_runtime(results: dict) -> None:
     handles, labels = panels[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.1))
     fig.subplots_adjust(wspace=0.3)
-    caption(fig, "Run-time distribution: the fraction of runs whose returned network had reached the solved "
-            "threshold on the 100 validation episodes, against the training and validation episodes simulated so far. "
-            "Validation runs at 50 checkpoints per run; runs that never reached it are censored at the budget. "
-            "Random search never reached it.", -0.08)
-    save(fig, "runtime_distribution.png")
+    save(fig, FIGURES / "runtime_distribution.png")
 
 
 ROBUSTNESS_SERIES = {
@@ -264,6 +278,7 @@ ROBUSTNESS_SERIES = {
     "random-search": ("random search", BASELINE, "o", True),
     "reference, tuned on validation": ("classical controller, tuned on validation", INK, "D", True),
     "reference, a priori": ("classical controller, a priori settings", INK, "D", False),
+    "reference, tuned under perturbations": ("classical controller, tuned with perturbations", INK, "s", True),
 }
 
 
@@ -283,7 +298,7 @@ def figure_robustness() -> None:
                 low, middle, high = np.percentile(values, [25, 50, 75])
                 if len(values) > 1:
                     ax.plot([position + offset] * 2, [low, high], color=color, linewidth=1.6, zorder=2)
-                ax.plot(position + offset, middle, marker=marker, markersize=7 if marker == "o" else 6,
+                ax.plot(position + offset, middle, marker=marker, markersize={"o": 7, "D": 6, "s": 5.5}[marker],
                         color=color, markerfacecolor=color if filled else "white", markeredgewidth=1.4,
                         linestyle="none", zorder=3, label=label if position == 0 else None)
         draw_solved_line(ax, task)
@@ -300,12 +315,7 @@ def figure_robustness() -> None:
     fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="lower center", ncol=columns,
                bbox_to_anchor=(0.5, 0.91))
     fig.subplots_adjust(top=0.86, bottom=0.08, hspace=0.35, wspace=0.22)
-    caption(fig, "Every controller on the same 100 test episodes, without and with perturbations that the nominal "
-            "controllers never met in training: random pushes (probability 0.02 per step, 20–40 N), physical "
-            "parameters drawn per episode, Gaussian sensor noise of 5 % of each signal's typical magnitude, and all "
-            "three together. Circles: median over independent runs, with the interquartile range. Diamonds: the "
-            "deterministic classical controllers.", 0.0)
-    save(fig, "robustness.png")
+    save(fig, FIGURES / "robustness.png")
 
 
 def tuning_report(task: str, variant: str) -> dict | None:
@@ -336,7 +346,7 @@ def draw_tuning_panel(ax, reports: dict[str, dict], classical_score: float | Non
                         markeredgecolor="white", markeredgewidth=0.6, linestyle="none", zorder=3)
     if classical_score is not None:
         ax.axhline(classical_score, color=INK, linestyle=(0, (1, 2)), linewidth=1.2)
-    ax.set_xticks([configs.index(0)], ["before\ntuning"], fontsize=8)
+    ax.set_xticks([configs.index(0)], ["before\ntuning"], fontsize=10)
     ax.set_xlim(-0.7, len(configs) - 0.3)
     ax.grid(axis="x", visible=False)
 
@@ -351,26 +361,22 @@ def figure_tuning() -> None:
               if (report := tuning_report(task, variant))}
         draw_tuning_panel(axes[0][column], ga, classical[task]["validation_score"])
         axes[0][column].set_title(task, loc="left")
-        axes[0][column].set_xlabel(f"{len(mean_validation(ga['ga:neuron']))} GA configurations, best first")
+        axes[0][column].set_xlabel(f"{len(mean_validation(ga['ga:neuron']))} configurations, best first")
         random_search = tuning_report(task, "random-search")
         if random_search:
             draw_tuning_panel(axes[1][column], {"random-search": random_search}, None)
-            axes[1][column].set_xlabel(f"{len(random_search['configs'])} random-search configurations, best first")
+            axes[1][column].set_xlabel(f"{len(random_search['configs'])} configurations, best first")
         else:
             axes[1][column].axis("off")
-    axes[0][0].set_ylabel("mean validation return")
-    axes[1][0].set_ylabel("mean validation return")
+    axes[0][0].set_ylabel("GA variants\nmean validation return")
+    axes[1][0].set_ylabel("random search\nmean validation return")
     legend = [plt.Line2D([], [], marker="o", linestyle="none", color=VARIANTS[variant][0], label=VARIANTS[variant][1])
               for variant in VARIANTS]
     legend += [Rectangle((0, 0), 1, 1, color=GRID, label="configuration selected by that method"),
                plt.Line2D([], [], color=INK, linestyle=(0, (1, 2)), label="classical controller, tuned on validation")]
     fig.legend(handles=legend, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.93))
     fig.subplots_adjust(top=0.86, hspace=0.45, wspace=0.28)
-    caption(fig, "Tuning study at each task's fixed episode budget. Each dot is the mean validation score of one "
-                 "configuration over its 3 to 10 training runs (run seeds from 1000, disjoint from the benchmark); "
-                 "configurations are ordered by their mean over the variants. The GA variants were tuned on the same "
-                 "candidates. Y-axes do not start at zero. Test episodes were not used.", -0.05)
-    save(fig, "tuning.png")
+    save(fig, FIGURES / "tuning.png")
 
 
 def representative_run(results: dict, task: str) -> dict:
@@ -465,20 +471,34 @@ def perturbed_training_model(task: str) -> Path:
     return PERTURBED_TRAINING / "models" / model_filename(task, SHOWCASE_VARIANT, run["seed"])
 
 
+ANIMATION_ROWS = [
+    [("swingup", False, "swingup.gif", "swing-up, then hold upright"),
+     ("swingup-setpoint", False, "swingup_setpoint.gif", "swing-up, then follow the target")],
+    [("setpoint", False, "setpoint.gif", "set-point: target jumps every 5 s"),
+     ("balance", True, "balance_perturbed.gif", "balance under perturbations")],
+]
+
+
 def figure_animations() -> None:
-    demos = [
-        (perturbed_training_model("balance"), "balance_perturbed.gif",
-         "balance with pushes, varied physics and sensor noise"),
-        (MODELS / "setpoint.npz", "setpoint.gif", "set-point tracking: the target jumps every 5 s"),
-        (MODELS / "swingup.npz", "swingup.gif", "swing-up from hanging, then hold upright"),
-        (MODELS / "swingup-setpoint.npz", "swingup_setpoint.gif", "swing-up, then follow a moving target"),
-    ]
-    for path, filename, title in demos:
-        controller = load_controller(path)
-        evaluator = Evaluator(controller.task, controller.network)
-        trajectory = evaluator.trajectory(controller.genome, FIRST_TEST_SEED)
-        save_animation(trajectory, FIGURES / filename, title=title, show_target=controller.task.uses_setpoint)
-        wrote(FIGURES / filename, f" from {path.relative_to(ROOT)} (return {trajectory.total_reward:.1f})")
+    for row in ANIMATION_ROWS:
+        demos = []
+        for task, trained_under_perturbations, filename, title in row:
+            path = perturbed_training_model(task) if trained_under_perturbations else MODELS / f"{task}.npz"
+            controller = load_controller(path)
+            trajectory = Evaluator(controller.task, controller.network).trajectory(controller.genome, FIRST_TEST_SEED)
+            demos.append((path, filename, title, controller.task.uses_setpoint, trajectory))
+        canvas = canvas_of([trajectory for *_, trajectory in demos])
+        for path, filename, title, show_target, trajectory in demos:
+            save_animation(trajectory, FIGURES / filename, title=title, show_target=show_target, canvas=canvas)
+            wrote(FIGURES / filename, f" from {path.relative_to(ROOT)} (return {trajectory.total_reward:.1f})")
+
+
+def article_figures(results: dict) -> None:
+    with plt.rc_context(ARTICLE_STYLE):
+        figure_test_scores(results, ARTICLE_FIGURES / "test_scores.pdf", columns=4, width=ARTICLE_TEXT_WIDTH / 4,
+                           height=1.55, marker_points=2.6, names=ARTICLE_NAMES)
+        figure_fitness(results, ARTICLE_FIGURES / "fitness_curves.pdf", width=ARTICLE_TEXT_WIDTH / 3, height=1.5,
+                       names=ARTICLE_NAMES, line_width=1.1, dashes=ARTICLE_DASHES)
 
 
 def figure_social_preview() -> None:
@@ -509,6 +529,7 @@ STEPS = {
     "tuning": "validation scores of the tuning study, from results/tuning",
     "models": "copy one representative controller per task from the main benchmark to models/",
     "showcase": "animations, the evolution animation and the social preview image",
+    "article": "print versions of the test scores and fitness curves for article/",
 }
 
 
@@ -532,6 +553,8 @@ def main() -> None:
         figure_tuning()
     if "models" in steps:
         select_models(load_results())
+    if "article" in steps:
+        article_figures(load_results())
     if "showcase" in steps:
         figure_animations()
         figure_social_preview()
