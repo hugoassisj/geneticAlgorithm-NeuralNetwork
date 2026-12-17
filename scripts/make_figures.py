@@ -144,8 +144,8 @@ def runs_of(results: dict, task: str, variant: str) -> list[dict]:
     return [run for run in results[task]["runs"] if run["variant"] == variant]
 
 
-def small_multiples(results: dict, height: float):
-    tasks = [task for task in TASK_ORDER if task in results]
+def small_multiples(results: dict, height: float, skip: tuple[str, ...] = ()):
+    tasks = [task for task in TASK_ORDER if task in results and task not in skip]
     fig, axes = plt.subplots(1, len(tasks), figsize=(3.6 * len(tasks), height), squeeze=False)
     return fig, list(zip(axes[0], tasks, strict=True))
 
@@ -157,7 +157,7 @@ def draw_solved_line(ax, task: str) -> None:
 
 
 def figure_fitness(results: dict) -> None:
-    fig, panels = small_multiples(results, 3.5)
+    fig, panels = small_multiples(results, 3.5, skip=("balance",))
     for ax, task in panels:
         for variant, (color, label) in VARIANTS.items():
             histories = [run["best_history"] for run in runs_of(results, task, variant)]
@@ -166,8 +166,9 @@ def figure_fitness(results: dict) -> None:
                 per_generation = settings["ga"]["population_size"] * settings["episodes"]
                 episodes = per_generation * np.arange(1, len(histories[0]) + 1) / 1000
                 q1, median, q3 = np.percentile(np.array(histories), [25, 50, 75], axis=0)
-                ax.fill_between(episodes, q1, q3, color=color, alpha=0.15, linewidth=0)
-                ax.plot(episodes, median, color=color, linewidth=2, label=label)
+                layer = 1 if variant == "random-search" else 2
+                ax.fill_between(episodes, q1, q3, color=color, alpha=0.15, linewidth=0, zorder=layer)
+                ax.plot(episodes, median, color=color, linewidth=2, label=label, zorder=layer)
         draw_solved_line(ax, task)
         ax.set_xlim(0, None)
         ax.set_xlabel("training episodes (thousands)")
@@ -178,7 +179,8 @@ def figure_fitness(results: dict) -> None:
     caption(fig, "Median (line) and interquartile range (band) over independent runs of each generation's best "
             "fitness, a mean over that generation's training episodes. With fewer episodes per evaluation the "
             "best of a population is noisier and higher (random search uses 2 on swingup, the GA 4). Dashed: "
-            "solved threshold.", -0.06)
+            "solved threshold. Not shown: balance, where a network of the first, random generation already "
+            "scores 500 in most runs.", -0.06)
     save(fig, "fitness_curves.png")
 
 
@@ -212,7 +214,7 @@ def figure_test_scores(results: dict) -> None:
             offsets = swarm_offsets(scores, x_diameter, y_diameter, half_width=0.36)
             ax.scatter(position + offsets, scores, s=marker_points ** 2, color=VARIANTS[variant][0],
                        edgecolor="white", linewidth=0.6, zorder=3)
-            ax.plot([position - 0.48, position + 0.48], [np.median(scores)] * 2, color=INK, linewidth=1.6, zorder=2)
+            ax.plot([position - 0.42, position + 0.42], [np.median(scores)] * 2, color=INK, linewidth=1.6, zorder=2)
         solved = [sum(run["solved"] for run in runs_of(results, task, v)) for v in variants]
         totals = [len(runs_of(results, task, v)) for v in variants]
         ax.set_xticks(range(len(variants)), [f"{TICK_LABELS[v]}\n{n}/{total}"
@@ -227,29 +229,31 @@ def figure_test_scores(results: dict) -> None:
 
 
 def figure_runtime(results: dict) -> None:
-    tasks = [task for task in TASK_ORDER if task in results and task != "balance"]
-    fig, axes = plt.subplots(1, len(tasks), figsize=(3.6 * len(tasks), 3.3), squeeze=False)
-    for ax, task in zip(axes[0], tasks, strict=True):
+    fig, panels = small_multiples(results, 3.3, skip=("balance",))
+    for ax, task in panels:
         budget = max(run["episodes_simulated"] for run in results[task]["runs"])
+        start = budget / 100
         for variant, (color, label) in VARIANTS.items():
             runs = runs_of(results, task, variant)
             if not runs:
                 continue
             reached = np.sort([run["episodes_to_solve"] for run in runs if run["episodes_to_solve"] is not None])
             fractions = np.arange(1, len(reached) + 1) / len(runs)
-            ax.step(np.concatenate([[0], reached, [budget]]),
+            ax.step(np.concatenate([[start], reached, [budget]]),
                     np.concatenate([[0], fractions, [fractions[-1] if len(fractions) else 0]]),
                     where="post", color=color, linewidth=2, label=label)
-        ax.set(xlim=(0, budget), ylim=(0, 1.02), xlabel="episodes simulated")
+        ax.set_xscale("log")
+        ax.set(xlim=(start, budget), ylim=(0, 1.02), xlabel="episodes simulated (log scale)")
         ax.set_title(task, loc="left")
-        ax.xaxis.set_major_formatter(lambda value, _: f"{value / 1e3:.0f}k" if value else "0")
-    axes[0][0].set_ylabel("fraction of runs")
-    handles, labels = axes[0][0].get_legend_handles_labels()
+        ax.xaxis.set_major_formatter(lambda value, _: f"{value / 1e3:.0f}k")
+    panels[0][0].set_ylabel("fraction of runs")
+    handles, labels = panels[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=len(labels), bbox_to_anchor=(0.5, 1.1))
     fig.subplots_adjust(wspace=0.3)
     caption(fig, "Run-time distribution: the fraction of runs whose returned network had reached the solved "
             "threshold on the 100 validation episodes, against the training and validation episodes simulated so far. "
-            "Validation runs at 50 checkpoints per run; runs that never reached it are censored at the budget.", -0.08)
+            "Validation runs at 50 checkpoints per run; runs that never reached it are censored at the budget. "
+            "Random search never reached it.", -0.08)
     save(fig, "runtime_distribution.png")
 
 
@@ -303,45 +307,67 @@ def figure_robustness() -> None:
     save(fig, "robustness.png")
 
 
-def tuning_reports() -> dict:
-    return {task: json.loads((TUNING / task / "ga-neuron.json").read_text())
-            for task in TASK_ORDER if (TUNING / task / "ga-neuron.json").exists()}
+def tuning_report(task: str, variant: str) -> dict | None:
+    path = TUNING / task / f"{variant.replace(':', '-')}.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def mean_validation(report: dict) -> dict[int, float]:
+    scores: dict[int, list[float]] = {}
+    for run in report["runs"]:
+        scores.setdefault(run["config"], []).append(run["validation_score"])
+    return {index: float(np.mean(values)) for index, values in scores.items()}
+
+
+def draw_tuning_panel(ax, reports: dict[str, dict], classical_score: float | None) -> None:
+    means = {variant: mean_validation(report) for variant, report in reports.items()}
+    configs = sorted({index for scores in means.values() for index in scores},
+                     key=lambda index: -np.mean([scores[index] for scores in means.values() if index in scores]))
+    offsets = np.linspace(-0.22, 0.22, len(reports)) if len(reports) > 1 else [0.0]
+    selected = {report["selected"] for report in reports.values()}
+    for position, index in enumerate(configs):
+        if index in selected:
+            ax.axvspan(position - 0.45, position + 0.45, color=GRID, zorder=0)
+        for offset, (variant, scores) in zip(offsets, means.items(), strict=True):
+            if index in scores:
+                ax.plot(position + offset, scores[index], marker="o", markersize=5, color=VARIANTS[variant][0],
+                        markeredgecolor="white", markeredgewidth=0.6, linestyle="none", zorder=3)
+    if classical_score is not None:
+        ax.axhline(classical_score, color=INK, linestyle=(0, (1, 2)), linewidth=1.2)
+    ax.set_xticks([configs.index(0)], ["before\ntuning"], fontsize=8)
+    ax.set_xlim(-0.7, len(configs) - 0.3)
+    ax.grid(axis="x", visible=False)
 
 
 def figure_tuning() -> None:
-    reports = tuning_reports()
     classical = json.loads((TUNING / "classical.json").read_text())
-    jitter = np.random.default_rng(2)
-    fig, axes = plt.subplots(1, len(reports), figsize=(3.9 * len(reports), 3.8), squeeze=False)
-    for ax, (task, report) in zip(axes[0], reports.items(), strict=True):
-        scores: dict[int, list[float]] = {}
-        for run in report["runs"]:
-            scores.setdefault(run["config"], []).append(run["validation_score"])
-        order = sorted(scores, key=lambda index: -np.mean(scores[index]))
-        for position, index in enumerate(order):
-            color = SERIES[0] if index == report["selected"] else SERIES[1] if index == 0 else BASELINE
-            values = np.array(scores[index])
-            ax.scatter(position + jitter.uniform(-0.2, 0.2, len(values)), values, s=18, color=color,
-                       edgecolor="white", linewidth=0.8, zorder=3)
-            ax.plot([position - 0.32, position + 0.32], [values.mean()] * 2, color=INK, linewidth=1.6, zorder=4)
-        ax.axhline(classical[task]["validation_score"], color=INK, linestyle=(0, (1, 2)), linewidth=1.2)
-        ax.set_xticks([])
-        ax.set_xlim(-0.8, len(order) - 0.2)
-        ax.set_xlabel(f"{len(order)} configurations, best mean first")
-        ax.set_title(task, loc="left")
-        ax.grid(axis="x", visible=False)
-    axes[0][0].set_ylabel("mean return, 100 validation episodes")
-    legend = [
-        plt.Line2D([], [], marker="o", linestyle="none", color=SERIES[0], label="selected configuration"),
-        plt.Line2D([], [], marker="o", linestyle="none", color=SERIES[1], label="settings before tuning"),
-        plt.Line2D([], [], marker="o", linestyle="none", color=BASELINE, label="other sampled configurations"),
-        plt.Line2D([], [], color=INK, linestyle=(0, (1, 2)), label="classical controller, tuned on validation"),
-    ]
-    fig.legend(handles=legend, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.1))
-    fig.subplots_adjust(wspace=0.28)
-    caption(fig, "Tuning study at each task's fixed episode budget: one dot per training run (run seeds from 1000, "
-                 "disjoint from the benchmark), black bar: mean. Configurations with more dots survived screening. "
-                 "Every score is on validation episodes; test episodes were not used.", -0.06)
+    tasks = [task for task in TASK_ORDER if tuning_report(task, "ga:neuron")]
+    fig, axes = plt.subplots(2, len(tasks), figsize=(3.9 * len(tasks), 6.4), squeeze=False,
+                             gridspec_kw={"height_ratios": [1.6, 1]})
+    for column, task in enumerate(tasks):
+        ga = {variant: report for variant in ("ga:neuron", "ga:gene", "ga:none")
+              if (report := tuning_report(task, variant))}
+        draw_tuning_panel(axes[0][column], ga, classical[task]["validation_score"])
+        axes[0][column].set_title(task, loc="left")
+        axes[0][column].set_xlabel(f"{len(mean_validation(ga['ga:neuron']))} GA configurations, best first")
+        random_search = tuning_report(task, "random-search")
+        if random_search:
+            draw_tuning_panel(axes[1][column], {"random-search": random_search}, None)
+            axes[1][column].set_xlabel(f"{len(random_search['configs'])} random-search configurations, best first")
+        else:
+            axes[1][column].axis("off")
+    axes[0][0].set_ylabel("mean validation return")
+    axes[1][0].set_ylabel("mean validation return")
+    legend = [plt.Line2D([], [], marker="o", linestyle="none", color=VARIANTS[variant][0], label=VARIANTS[variant][1])
+              for variant in VARIANTS]
+    legend += [Rectangle((0, 0), 1, 1, color=GRID, label="selected configuration"),
+               plt.Line2D([], [], color=INK, linestyle=(0, (1, 2)), label="classical controller, tuned on validation")]
+    fig.legend(handles=legend, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.93))
+    fig.subplots_adjust(top=0.86, hspace=0.45, wspace=0.28)
+    caption(fig, "Tuning study at each task's fixed episode budget. Each dot is the mean validation score of one "
+                 "configuration over its 3 to 10 training runs (run seeds from 1000, disjoint from the benchmark); "
+                 "configurations are ordered by their mean over the variants. The GA variants were tuned on the same "
+                 "candidates. Y-axes do not start at zero. Test episodes were not used.", -0.05)
     save(fig, "tuning.png")
 
 
