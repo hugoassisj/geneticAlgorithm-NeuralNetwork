@@ -7,7 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from ga_nn.reference import VALIDATION_TUNED
+from ga_nn.reference import PERTURBATION_TUNED, VALIDATION_TUNED
+from ga_nn.tasks import ALL_PERTURBATIONS
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 
@@ -42,6 +43,24 @@ def test_classical_tuning_covers_every_task_by_default(monkeypatch, tmp_path):
     module.main()
     assert tuned == list(VALIDATION_TUNED)
     assert (tmp_path / "classical.json").exists()
+
+
+def test_perturbed_classical_tuning_runs_on_perturbed_episodes(monkeypatch, tmp_path):
+    module = load_script("tune_classical")
+    tuned = []
+
+    def fake_tuning(task):
+        tuned.append(task)
+        return SimpleNamespace(settings=PERTURBATION_TUNED[task.name], candidates=1, validation_score=0.0)
+
+    monkeypatch.setattr(module, "tune_on_validation", fake_tuning)
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr(module, "PERTURBED_OUTPUT", tmp_path / "classical-perturbed.json")
+    monkeypatch.setattr(sys, "argv", ["tune_classical.py", "--perturbed", "setpoint"])
+    module.main()
+    assert [task.name for task in tuned] == ["setpoint"]
+    assert all(getattr(tuned[0], name) == value for name, value in ALL_PERTURBATIONS.items())
+    assert (tmp_path / "classical-perturbed.json").exists()
 
 
 def test_an_interrupted_tuning_study_keeps_its_finished_runs(monkeypatch, tmp_path):

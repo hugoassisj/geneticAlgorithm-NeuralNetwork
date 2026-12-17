@@ -8,6 +8,9 @@
   (Jones, 1995), run 30 times on `swingup` (`results/headless/`).
 - The fraction of randomly drawn networks that solve each task (`scripts/analyze_difficulty.py`,
   `results/difficulty.json`).
+- A classical design tuned under pushes, randomized physics and sensor noise
+  (`scripts/tune_classical.py --perturbed`), so that networks trained under perturbations are compared
+  with a controller tuned under the same conditions.
 
 ### Changed
 - The README is organized around one results table, with animations of equal size side by side.
